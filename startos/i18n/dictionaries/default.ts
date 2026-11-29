@@ -231,6 +231,9 @@ const dict = {
   requests: 1607,
   'RPC Settings': 1608,
   'Edit the RPC settings in bitcoin.conf': 1609,
+  'Max RPC Connections': 1610,
+  'Set the maximum number of clients connected to the RPC and REST server at once. Services on this server that use Bitcoin, such as Electrs, each keep several connections open; once the limit is reached, every other client waits until one closes.': 1611,
+  connections: 1612,
 
   // actions/config/other.ts
   'ZeroMQ Enabled': 1700,

@@ -21,6 +21,7 @@ export const rpcConfig = sdk.Action.withInput(
     rpcservertimeout: true,
     rpcthreads: true,
     rpcworkqueue: true,
+    rpcmaxconnections: true,
   }),
 
   // optionally pre-fill the input form

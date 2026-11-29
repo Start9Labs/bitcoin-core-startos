@@ -234,6 +234,9 @@ export default {
     1607: 'solicitudes',
     1608: 'Configuración RPC',
     1609: 'Editar la configuración RPC en bitcoin.conf',
+    1610: 'Máximo de conexiones RPC',
+    1611: 'Establezca el número máximo de clientes conectados a la vez al servidor RPC y REST. Los servicios de este servidor que usan Bitcoin, como Electrs, mantienen varias conexiones abiertas cada uno; una vez alcanzado el límite, todos los demás clientes esperan hasta que se cierre una.',
+    1612: 'conexiones',
 
     // actions/config/other.ts
     1700: 'ZeroMQ habilitado',
@@ -552,6 +555,9 @@ export default {
     1607: 'Anforderungen',
     1608: 'RPC-Einstellungen',
     1609: 'RPC-Einstellungen in bitcoin.conf bearbeiten',
+    1610: 'Maximale RPC-Verbindungen',
+    1611: 'Legen Sie die maximale Anzahl gleichzeitig mit dem RPC- und REST-Server verbundener Clients fest. Dienste auf diesem Server, die Bitcoin nutzen, wie Electrs, halten jeweils mehrere Verbindungen offen; ist das Limit erreicht, wartet jeder andere Client, bis eine geschlossen wird.',
+    1612: 'Verbindungen',
 
     // actions/config/other.ts
     1700: 'ZeroMQ aktiviert',
@@ -870,6 +876,9 @@ export default {
     1607: 'żądania',
     1608: 'Ustawienia RPC',
     1609: 'Edytuj ustawienia RPC w bitcoin.conf',
+    1610: 'Maksymalna liczba połączeń RPC',
+    1611: 'Ustaw maksymalną liczbę klientów połączonych jednocześnie z serwerem RPC i REST. Usługi na tym serwerze, które korzystają z Bitcoina, takie jak Electrs, utrzymują po kilka otwartych połączeń; po osiągnięciu limitu każdy inny klient czeka, aż któreś zostanie zamknięte.',
+    1612: 'połączenia',
 
     // actions/config/other.ts
     1700: 'ZeroMQ włączony',
@@ -1188,6 +1197,9 @@ export default {
     1607: 'demandes',
     1608: 'Paramètres RPC',
     1609: 'Modifier les paramètres RPC dans bitcoin.conf',
+    1610: 'Connexions RPC maximales',
+    1611: "Définissez le nombre maximal de clients connectés en même temps au serveur RPC et REST. Les services de ce serveur qui utilisent Bitcoin, comme Electrs, gardent chacun plusieurs connexions ouvertes ; une fois la limite atteinte, tous les autres clients attendent qu'une se ferme.",
+    1612: 'connexions',
 
     // actions/config/other.ts
     1700: 'ZeroMQ activé',
