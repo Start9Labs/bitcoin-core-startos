@@ -304,7 +304,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .addDaemon('onion-relay', {
       subcontainer: bitcoindSub,
       exec: {
+        // tini -g signals socat's whole process group, so per-connection children exit with it.
         command: [
+          'tini',
+          '-s',
+          '-g',
+          '--',
           'socat',
           `TCP-LISTEN:${peerPortOnion},fork,reuseaddr`,
           `TCP:127.0.0.1:${peerPortOnionLoopback}`,
