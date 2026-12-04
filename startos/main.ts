@@ -31,7 +31,11 @@ import {
 const ipcSocketFile = `${rootDir}/ipc/bitcoin-core.sock`
 
 // JSON-RPC helper for i2pd's I2PControl API (uses self-signed cert)
-const i2pControlRpc = (method: string, params: Record<string, unknown>) =>
+const i2pControlRpc = (
+  signal: AbortSignal,
+  method: string,
+  params: Record<string, unknown>,
+) =>
   new Promise<any>((resolve, reject) => {
     const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
     const req = request(
@@ -44,9 +48,11 @@ const i2pControlRpc = (method: string, params: Record<string, unknown>) =>
           'Content-Length': Buffer.byteLength(body),
         },
         rejectUnauthorized: false,
+        signal,
       },
       (res) => {
         let data = ''
+        res.on('error', reject)
         res.on('data', (chunk: string) => (data += chunk))
         res.on('end', () => {
           try {
@@ -58,8 +64,7 @@ const i2pControlRpc = (method: string, params: Record<string, unknown>) =>
       },
     )
     req.on('error', reject)
-    req.write(body)
-    req.end()
+    req.end(body)
   })
 
 /**
@@ -636,11 +641,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
           // states that will not resolve on their own now report `failure`
           // and say what is wrong.
           gracePeriod: 5 * 60 * 1000,
-          fn: async () => {
+          fn: async (signal) => {
             try {
               // i2pd never validates the I2PControl token (PurpleI2P/i2pd#2138)
               // and logs an error for `Token` as an unknown RouterInfo field.
-              const info = await i2pControlRpc('RouterInfo', {
+              const info = await i2pControlRpc(signal, 'RouterInfo', {
                 'i2p.router.net.status': null,
                 'i2p.router.netdb.knownpeers': null,
                 'i2p.router.netdb.activepeers': null,
