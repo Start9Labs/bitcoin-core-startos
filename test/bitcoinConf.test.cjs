@@ -53,3 +53,53 @@ test('blank text entries do not invalidate nonempty peer entries', () => {
     assert.doesNotMatch(output, /^(?:blocknotify|addnode|connect)=$/m)
   }
 })
+
+for (const [before, peerLines, selection] of [
+  [
+    'connect=0\naddnode=192.0.2.1:8333\n',
+    ['connect=0', 'addnode=192.0.2.1:8333'],
+    'connect',
+  ],
+  [
+    'connect=192.0.2.2:8333\naddnode=192.0.2.1:8333\n',
+    ['connect=192.0.2.2:8333', 'addnode=192.0.2.1:8333'],
+    'connect',
+  ],
+  ['connect=\nconnect=192.0.2.1:8333\n', ['connect=192.0.2.1:8333'], 'connect'],
+  ['addnode=\naddnode=192.0.2.1:8333\n', ['addnode=192.0.2.1:8333'], 'addnode'],
+  ['addnode=\n', [], 'addnode'],
+]) {
+  test(`merges peer config ${JSON.stringify(before)}`, async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    const path = join(dir, 'bitcoin.conf')
+    const conf = bitcoinConfFile.withPath(path)
+    await writeFile(path, `${before}blocknotify=\n`)
+
+    assert.equal((await conf.read().once()).connectpeer.selection, selection)
+    await conf.merge({}, { maxmempool: 256 })
+
+    const text = await readFile(path, 'utf8')
+    assert.deepEqual(text.match(/^(?:connect|addnode)=.*$/gm) ?? [], peerLines)
+    assert.doesNotMatch(text, /^blocknotify=/m)
+    const merged = await conf.read().once()
+    assert.equal(merged.connectpeer.selection, selection)
+    assert.equal(merged.maxmempool, 256)
+  })
+}
+
+test('switching from Add Node to Connect drops the old Add Node list', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(path, 'addnode=192.0.2.1:8333\n')
+
+  await conf.merge({}, {
+    connectpeer: { selection: 'connect', value: { peers: ['192.0.2.2:8333'] } },
+  })
+  const text = await readFile(path, 'utf8')
+  assert.deepEqual(text.match(/^(?:connect|addnode)=.*$/gm) ?? [], [
+    'connect=192.0.2.2:8333',
+  ])
+})
