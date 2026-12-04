@@ -892,7 +892,11 @@ function formToFile(
           ? peers
           : [noAutomaticPeers]
         : undefined,
-    addnode: connectpeer?.selection === 'addnode' ? peers : undefined,
+    // Core dials addnode peers even when connect disables automatic peers.
+    addnode:
+      connectpeer?.selection === 'addnode'
+        ? peers
+        : nonEmptyPeers(raw?.addnode),
     maxconnections: maxconnections ?? undefined,
     blocksonly: blocksonly ?? undefined,
 

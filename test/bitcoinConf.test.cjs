@@ -27,14 +27,16 @@ for (const setting of ['connect=', 'connect=0']) {
     t.after(() => rm(dir, { recursive: true, force: true }))
     const path = join(dir, 'bitcoin.conf')
     const conf = bitcoinConfFile.withPath(path)
-    await writeFile(path, `${setting}\n`)
+    await writeFile(path, `${setting}\naddnode=192.0.2.1:8333\n`)
 
     const { connectpeer } = await conf.read().once()
     assert.equal(connectpeer.selection, 'connect')
     assert.deepEqual(connectpeer.value.peers, [])
 
     await conf.merge({}, { dbcache: 512 })
-    assert.match(await readFile(path, 'utf8'), /^connect=0$/m)
+    const updated = await readFile(path, 'utf8')
+    assert.match(updated, /^connect=0$/m)
+    assert.match(updated, /^addnode=192\.0\.2\.1:8333$/m)
 
     await conf.merge({}, {
       connectpeer: { selection: 'addnode', value: { peers: [] } },

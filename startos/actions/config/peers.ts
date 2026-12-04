@@ -136,6 +136,7 @@ export const peerConfig = sdk.Action.withInput(
 
     await bitcoinConfFile.merge(effects, {
       raw: {
+        addnode: undefined,
         i2psam: i2psam.selection === 'enabled' ? i2PSamAddress : undefined,
         i2pacceptincoming:
           i2psam.selection === 'enabled' && i2psam.value.i2pacceptincoming,
