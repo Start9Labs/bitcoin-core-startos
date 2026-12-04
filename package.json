@@ -4,8 +4,8 @@
     "test": "node --experimental-strip-types --test test/*.test.ts test/*.test.cjs"
   },
   "dependencies": {
-    "@start9labs/start-sdk": "4.1.0",
-    "tor-startos": "github:Start9Labs/tor-startos#next"
+    "@start9labs/start-sdk": "5.0.0",
+    "tor-startos": "github:Start9Labs/tor-startos#preview/sdk-5"
   },
   "overrides": {
     "@start9labs/start-sdk": "$@start9labs/start-sdk"
