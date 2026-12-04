@@ -54,6 +54,9 @@ export const minConnections = 40
 const validNets = ['ipv4', 'ipv6', 'onion', 'i2p'] as const
 const onlyNetOption = z.enum(validNets)
 type ValidNets = z.infer<typeof onlyNetOption>
+const noAutomaticPeers = '0'
+const nonEmptyPeers = (peers: readonly (string | undefined)[] = []) =>
+  peers.filter((peer): peer is string => !!peer)
 
 export const shape = z.looseObject({
   // RPC enforced
@@ -669,6 +672,11 @@ function fileToForm(
     rpcworkqueue,
   } = input
 
+  const connectOnly = connect !== undefined
+  const peers = nonEmptyPeers(connect ?? addnode)
+  const hasNoConnectTargets =
+    connectOnly && peers.length === 1 && peers[0] === noAutomaticPeers
+
   return {
     raw: input ?? {},
     persistmempool,
@@ -716,14 +724,8 @@ function fileToForm(
       : undefined,
     v2transport,
     connectpeer: {
-      selection:
-        connect !== undefined ? ('connect' as const) : ('addnode' as const),
-      value: {
-        peers:
-          connect !== undefined
-            ? [connect].flat().filter((x): x is string => !!x)
-            : [addnode].flat().filter((x): x is string => !!x),
-      },
+      selection: connectOnly ? 'connect' : 'addnode',
+      value: { peers: hasNoConnectTargets ? [] : peers },
     },
     maxconnections,
     blocksonly,
@@ -790,6 +792,14 @@ function formToFile(
   const keepsI2p = !raw?.i2psam && selected.includes('i2p')
   const dropI2p = keepsI2p && withoutI2p.length > 0
   const onlynetOut = dropI2p ? withoutI2p : [...selected, ...unlisted]
+  const peers = nonEmptyPeers(connectpeer?.value?.peers)
+  const connect = connectpeer?.selection === 'connect' ? peers : undefined
+  const addnode =
+    connectpeer?.selection === 'addnode'
+      ? peers
+      : connect?.length === 0 && raw?.connect !== undefined
+        ? nonEmptyPeers(raw.addnode)
+        : undefined
 
   return {
     ...raw,
@@ -837,7 +847,7 @@ function formToFile(
         : blockfilters.blockfilterindex
           ? 'basic'
           : false,
-    blocknotify: blocknotify || undefined,
+    blocknotify: blocknotify ?? undefined,
     blockreservedweight: blockreservedweight ?? undefined,
     blockreconstructionextratxn: blockreconstructionextratxn ?? undefined,
     prune: prune ?? 0,
@@ -862,14 +872,9 @@ function formToFile(
     v2transport: v2transport ?? undefined,
     onlynet: onlynetOut.length ? onlynetOut : undefined,
     i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
-    connect:
-      connectpeer?.selection === 'connect'
-        ? (connectpeer.value?.peers?.filter((a) => !!a) as string[] | undefined)
-        : undefined,
-    addnode:
-      connectpeer?.selection === 'addnode'
-        ? (connectpeer.value?.peers?.filter((a) => !!a) as string[] | undefined)
-        : undefined,
+    // An empty Connect list still disables automatic outbound connections.
+    connect: connect?.length === 0 ? [noAutomaticPeers] : connect,
+    addnode,
     maxconnections: maxconnections ?? undefined,
     blocksonly: blocksonly ?? undefined,
 
