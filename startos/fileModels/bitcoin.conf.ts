@@ -653,6 +653,12 @@ export const fullConfigSpec = sdk.InputSpec.of({
   }),
 })
 
+const noOutboundConnect = '0'
+
+function nonemptyPeers(peers?: (string | undefined)[]) {
+  return peers?.filter((peer): peer is string => !!peer) ?? []
+}
+
 function fileToForm(
   input: z.infer<typeof shape>,
 ): T.DeepPartial<typeof fullConfigSpec._TYPE> {
@@ -698,6 +704,13 @@ function fileToForm(
     rpcworkqueue,
     rpcmaxconnections,
   } = input
+
+  const selection = connect === undefined ? 'addnode' : 'connect'
+  const peers = nonemptyPeers(connect ?? addnode)
+  const hasNoOutboundConnect =
+    selection === 'connect' &&
+    peers.length === 1 &&
+    peers[0] === noOutboundConnect
 
   return {
     raw: input ?? {},
@@ -747,14 +760,8 @@ function fileToForm(
     v2transport,
     privatebroadcast,
     connectpeer: {
-      selection:
-        connect !== undefined ? ('connect' as const) : ('addnode' as const),
-      value: {
-        peers:
-          connect !== undefined
-            ? [connect].flat().filter((x): x is string => !!x)
-            : [addnode].flat().filter((x): x is string => !!x),
-      },
+      selection,
+      value: { peers: hasNoOutboundConnect ? [] : peers },
     },
     maxconnections,
     blocksonly,
@@ -824,6 +831,7 @@ function formToFile(
   const keepsI2p = !raw?.i2psam && selected.includes('i2p')
   const dropI2p = keepsI2p && withoutI2p.length > 0
   const onlynetOut = dropI2p ? withoutI2p : [...selected, ...unlisted]
+  const peers = nonemptyPeers(connectpeer?.value?.peers)
 
   return {
     ...raw,
@@ -898,14 +906,14 @@ function formToFile(
     privatebroadcast: privatebroadcast ?? undefined,
     onlynet: onlynetOut.length ? onlynetOut : undefined,
     i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
+    // An empty Connect list must not enable automatic outbound connections.
     connect:
       connectpeer?.selection === 'connect'
-        ? (connectpeer.value?.peers?.filter((a) => !!a) as string[] | undefined)
+        ? peers.length
+          ? peers
+          : [noOutboundConnect]
         : undefined,
-    addnode:
-      connectpeer?.selection === 'addnode'
-        ? (connectpeer.value?.peers?.filter((a) => !!a) as string[] | undefined)
-        : undefined,
+    addnode: connectpeer?.selection === 'addnode' ? peers : undefined,
     maxconnections: maxconnections ?? undefined,
     blocksonly: blocksonly ?? undefined,
 
