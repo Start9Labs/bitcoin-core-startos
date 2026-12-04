@@ -182,7 +182,7 @@ const dict = {
   'Connect Peer': 1245,
   Connect: 1246,
   'Connect Nodes': 1247,
-  'Add addresses of nodes for Bitcoin to EXCLUSIVELY connect to.': 1248,
+  'Node addresses. The list can be empty.': 1248,
   "Must be either a domain name, or an IPv4 or IPv6 address. Be sure to include the port number, but do not include protocol scheme (eg 'http://').": 1249,
   'Add Node': 1250,
   'Add Nodes': 1251,
@@ -316,7 +316,7 @@ const dict = {
   // Common
   Configuration: 1800,
   Default: 2000,
-  '- Add Node: connect to these nodes in addition to the peers Bitcoin finds itself.\n- Connect: connect only to these nodes. Bitcoin makes no other outbound connections.': 2005,
+  '- Add Node: connect to these nodes in addition to the peers Bitcoin finds itself.\n- Connect: disable automatic outbound connections. Saving an existing Connect configuration keeps any hand-written addnode entries in bitcoin.conf.': 2005,
   'Bitcoin forgets the peers it has learned and finds new ones when it next starts, so connecting may take longer.': 2006,
 } as const
 
