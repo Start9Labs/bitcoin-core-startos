@@ -30,7 +30,7 @@ export const manifest = setupManifest({
     },
     python: {
       source: {
-        dockerTag: 'python:3.14.2-alpine',
+        dockerTag: 'python:3.15.2-alpine',
       },
       arch: ['x86_64', 'aarch64', 'riscv64'],
     },
