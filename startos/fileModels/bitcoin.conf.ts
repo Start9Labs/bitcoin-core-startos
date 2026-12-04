@@ -723,7 +723,7 @@ function fileToForm(
       avoidpartialspends,
       discardfee,
     },
-    blocknotify,
+    blocknotify: blocknotify || undefined,
     blockreservedweight,
     blockreconstructionextratxn,
     prune,
@@ -752,8 +752,8 @@ function fileToForm(
       value: {
         peers:
           connect !== undefined
-            ? [connect].flat().filter((x): x is string => x !== undefined)
-            : [addnode].flat().filter((x): x is string => x !== undefined),
+            ? [connect].flat().filter((x): x is string => !!x)
+            : [addnode].flat().filter((x): x is string => !!x),
       },
     },
     maxconnections,
