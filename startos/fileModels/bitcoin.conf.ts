@@ -142,7 +142,7 @@ export const shape = z.looseObject({
   assumevalid: iniString,
 
   // Other
-  blocknotify: iniString,
+  blocknotify: iniString.transform((value) => value || undefined),
   prune: z
     .union([
       z.array(z.string()).transform((a) => Number(a.at(-1))),
@@ -503,7 +503,6 @@ export const fullConfigSpec = sdk.InputSpec.of({
             List.text(
               {
                 name: i18n('Connect Nodes'),
-                minLength: 1,
                 description: i18n(
                   'Add addresses of nodes for Bitcoin to EXCLUSIVELY connect to.',
                 ),
@@ -614,11 +613,10 @@ export const fullConfigSpec = sdk.InputSpec.of({
   }),
 })
 
-const noOutboundConnect = '0'
+const noAutomaticPeers = '0'
 
-function nonemptyPeers(peers?: (string | undefined)[]) {
-  return peers?.filter((peer): peer is string => !!peer) ?? []
-}
+const nonEmptyPeers = (peers?: (string | undefined)[]) =>
+  peers?.filter((peer): peer is string => !!peer) ?? []
 
 function fileToForm(
   input: z.infer<typeof shape>,
@@ -663,12 +661,7 @@ function fileToForm(
     rpcworkqueue,
   } = input
 
-  const selection = connect === undefined ? 'addnode' : 'connect'
-  const peers = nonemptyPeers(connect ?? addnode)
-  const hasNoOutboundConnect =
-    selection === 'connect' &&
-    peers.length === 1 &&
-    peers[0] === noOutboundConnect
+  const peers = nonEmptyPeers(connect ?? addnode)
 
   return {
     raw: input ?? {},
@@ -694,7 +687,7 @@ function fileToForm(
       avoidpartialspends,
       discardfee,
     },
-    blocknotify: blocknotify || undefined,
+    blocknotify,
     blockreconstructionextratxn,
     prune,
     dbcache: dbcache ?? null,
@@ -716,8 +709,14 @@ function fileToForm(
       : undefined,
     v2transport,
     connectpeer: {
-      selection,
-      value: { peers: hasNoOutboundConnect ? [] : peers },
+      selection:
+        connect !== undefined ? ('connect' as const) : ('addnode' as const),
+      value: {
+        peers:
+          connect !== undefined
+            ? peers.filter((peer) => peer !== noAutomaticPeers)
+            : peers,
+      },
     },
     maxconnections,
     blocksonly,
@@ -783,7 +782,7 @@ function formToFile(
   const keepsI2p = !raw?.i2psam && selected.includes('i2p')
   const dropI2p = keepsI2p && withoutI2p.length > 0
   const onlynetOut = dropI2p ? withoutI2p : [...selected, ...unlisted]
-  const peers = nonemptyPeers(connectpeer?.value?.peers)
+  const peers = nonEmptyPeers(connectpeer?.value?.peers)
 
   return {
     ...raw,
@@ -831,7 +830,7 @@ function formToFile(
         : blockfilters.blockfilterindex
           ? 'basic'
           : false,
-    blocknotify: blocknotify || undefined,
+    blocknotify: blocknotify ?? undefined,
     blockreconstructionextratxn: blockreconstructionextratxn ?? undefined,
     prune: prune ?? 0,
     dbcache: dbcache ?? undefined,
@@ -855,12 +854,12 @@ function formToFile(
     v2transport: v2transport ?? undefined,
     onlynet: onlynetOut.length ? onlynetOut : undefined,
     i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
-    // An empty Connect list must not enable automatic outbound connections.
+    // An empty Connect list still disables automatic peer discovery.
     connect:
       connectpeer?.selection === 'connect'
         ? peers.length
           ? peers
-          : [noOutboundConnect]
+          : [noAutomaticPeers]
         : undefined,
     addnode: connectpeer?.selection === 'addnode' ? peers : undefined,
     maxconnections: maxconnections ?? undefined,
