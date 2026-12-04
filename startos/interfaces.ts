@@ -59,6 +59,7 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
   // lo/lxcbr0 and never reaches the LAN or Tor.
   await sdk.MultiHost.of(effects, rpcLocalHostId).bindPort(rpcPortLocal, {
     protocol: null,
+    transport: 'tcp',
     preferredExternalPort: rpcPortLocal,
     addSsl: null,
     secure: { ssl: false },
@@ -69,12 +70,14 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
   // Onion peers' port. No exported interface: off the LAN, though every service on the bridge reaches it.
   await peerMulti.bindPort(peerPortOnion, {
     protocol: null,
+    transport: 'tcp',
     preferredExternalPort: peerPortOnion,
     addSsl: null,
     secure: { ssl: false },
   })
   const peerMultiOrigin = await peerMulti.bindPort(peerPortInternal, {
     protocol: null,
+    transport: 'tcp',
     preferredExternalPort: peerPortExternal,
     addSsl: null,
     secure: { ssl: false },
@@ -104,6 +107,7 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
   // the permissions and keeps arriving on `peer`'s plain `bind`.
   await sdk.MultiHost.of(effects, peerLocalHostId).bindPort(peerPortLocal, {
     protocol: null,
+    transport: 'tcp',
     preferredExternalPort: peerPortLocal,
     addSsl: null,
     secure: { ssl: false },
@@ -121,6 +125,7 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
         addSsl: null,
         secure: { ssl: false },
         protocol: null,
+        transport: 'tcp',
       })
     }
   }
