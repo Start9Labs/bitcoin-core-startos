@@ -5,7 +5,7 @@
   },
   "dependencies": {
     "@start9labs/start-sdk": "5.0.0",
-    "tor-startos": "github:Start9Labs/tor-startos#preview/sdk-5"
+    "tor-startos": "github:Start9Labs/tor-startos#next"
   },
   "overrides": {
     "@start9labs/start-sdk": "$@start9labs/start-sdk"
