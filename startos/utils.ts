@@ -65,7 +65,7 @@ export const i2pSocksPort = 4447
 export const i2PSamAddress = `127.0.0.1:${i2pSamPort}`
 
 export const bitcoinMounts = sdk.Mounts.of().mountVolume({
-  volumeId: 'main',
+  volume: sdk.volumes.main,
   subpath: null,
   mountpoint: rootDir,
   readonly: false,

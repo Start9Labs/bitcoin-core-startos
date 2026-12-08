@@ -241,7 +241,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         effects,
         { imageId: 'i2pd' },
         sdk.Mounts.of().mountVolume({
-          volumeId: 'i2pd',
+          volume: sdk.volumes.i2pd,
           mountpoint: '/home/i2pd',
           subpath: null,
           readonly: false,
