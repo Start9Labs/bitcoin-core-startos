@@ -154,7 +154,7 @@ test('an unrelated merge keeps all-types block filtering with an include', async
   assert.match(text, /^blockfilterindex=1$/m)
 })
 
-test('an unrelated merge keeps wallet and block filter settings unset for an include', async (t) => {
+test('saving the Other Settings prefill preserves included settings', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const path = join(dir, 'bitcoin.conf')
@@ -167,7 +167,15 @@ test('an unrelated merge keeps wallet and block filter settings unset for an inc
 
   const prefill = await conf.read().once()
   assert.equal(prefill.blockfilters.blockfilterindex, null)
-  await conf.merge({}, { dbcache: 512 })
+  assert.equal(prefill.wallet.enable, null)
+  await conf.merge(
+    {},
+    {
+      blockfilters: prefill.blockfilters,
+      wallet: prefill.wallet,
+      dbcache: 512,
+    },
+  )
 
   const text = await readFile(path, 'utf8')
   assert.match(text, /^includeconf=other\.conf$/m)

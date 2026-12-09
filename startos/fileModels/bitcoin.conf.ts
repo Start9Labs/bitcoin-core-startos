@@ -728,7 +728,7 @@ function fileToForm(input: z.infer<typeof shape>): BitcoinConf {
     txindex,
     coinstatsindex,
     wallet: {
-      enable: disablewallet === undefined ? undefined : !disablewallet,
+      enable: disablewallet === undefined ? null : !disablewallet,
       avoidpartialspends,
       discardfee,
     },
