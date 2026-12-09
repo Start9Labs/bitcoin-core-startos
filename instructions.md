@@ -50,7 +50,7 @@ So that a pruned node is still useful to wallets and services that occasionally 
 Four actions write to `bitcoin.conf` for you. Only values that differ from upstream defaults are stored, and each field shows its upstream default.
 
 - **Mempool Settings** — mempool size and expiry, persistence, bare-multisig and `OP_RETURN` relay policy, the minimum relay fee rate, sigop weighting, blocks-only mode.
-- **Peer Settings** — which networks to use (`onlynet`: IPv4/IPv6/Tor/I2P), BIP324 v2 transport, the embedded I2P SAM proxy, and manual `addnode`/`connect` peers.
+- **Peer Settings** — which networks to use (`onlynet`: IPv4/IPv6/Tor/I2P), BIP324 v2 transport, the embedded I2P SAM proxy, and manual `addnode`/`connect` peers. **Connect** turns off automatic outbound connections even if its list is empty. Saving an existing Connect configuration keeps any `addnode` entries written by hand in `bitcoin.conf`.
 - **RPC Settings** — RPC server timeout, thread count, and work-queue depth.
 - **Other Settings** — ZeroMQ, `txindex`, coinstats index, BIP158/BIP157 block filters, bloom filters, wallet options, pruning, database cache tuning, the block weight reserved for a mining service's coinbase, compact-block reconstruction memory, NAT-PMP/PCP port mapping, and a daily upload limit.
 
@@ -80,6 +80,6 @@ If you publish the **Peer** interface through StartTunnel to keep your home IP p
 - **Blockchain data is not backed up.** Backups cover `bitcoin.conf`, `store.json`, wallets, and `peers.dat` — block and chainstate data re-sync after a restore.
 - **Shutdown can take up to 5 minutes** while the database flushes; let it finish rather than force-stopping.
 - **No IPC on this version** — Bitcoin Core's experimental multiprocess IPC socket isn't available here; run the 31.x package if you need it.
-- **Some i2pd tuning isn't in the UI** (log level, bandwidth class, transit limits, web console) — edit `i2pd.conf` directly if you need to change those.
-- **The service log filters the I2P router's routine chatter.** Lines the router still prints carry an `[i2pd]` prefix; Bitcoin's own lines are unprefixed. Real router problems still appear — only known-routine network noise is dropped.
+- **Some i2pd tuning isn't in the UI** (log level, bandwidth class, transit limits, web console) — edit `i2pd.conf` directly if you need to change those. The I2P health check uses the I2PControl port and password in that file. Disabling I2PControl turns off the check without stopping the router.
+- **The service log filters the I2P router's routine chatter.** Lines the router still prints carry an `[i2pd]` prefix; Bitcoin's own lines are unprefixed. Real router problems still appear — only known routine messages are dropped.
 - **The bundled I2P router carries only your node's traffic.** It relays nothing for other I2P users, so enabling I2P costs you your own Bitcoin traffic and nothing more. An update also raised its bandwidth class from L to O, which makes inbound I2P reliable without adding any relayed traffic. Both are defaults: set `notransit` or the bandwidth class in `i2pd.conf` on the `i2pd` volume and your values stick — including turning relaying on, if you want to support the I2P network.

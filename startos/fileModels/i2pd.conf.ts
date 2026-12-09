@@ -1,16 +1,40 @@
 import { FileHelper, z } from '@start9labs/start-sdk'
 import { sdk } from '../sdk'
-import { i2pSocksPort, i2pUiPort } from '../utils'
+import {
+  collectVerbatimIni,
+  i2pControlPort,
+  i2pSocksPort,
+  i2pUiPort,
+  isIniSection,
+  readVerbatimIni,
+  stringifyVerbatimIni,
+} from '../utils'
 
 const iniNumber = z
   .union([z.string().transform(Number), z.number()])
   .pipe(z.number())
 
 const iniBoolean = z.union([
-  z.string().transform((s) => !!Number(s)),
-  z.number().transform((n) => !!n),
   z.boolean(),
+  z
+    .string()
+    .transform((s) => s.toLowerCase())
+    .pipe(
+      z.union([
+        z.enum(['', '1', 'true', 'yes', 'on']).transform(() => true),
+        z.enum(['0', 'false', 'no', 'off']).transform(() => false),
+      ]),
+    ),
 ])
+
+const i2pControl = z.looseObject({
+  enabled: iniBoolean.catch(true),
+  address: z.literal('127.0.0.1').catch('127.0.0.1'),
+  port: iniNumber.catch(i2pControlPort),
+  password: z.string().catch('itoopie'),
+})
+
+export type I2pControlConfig = z.infer<typeof i2pControl>
 
 export const shape = z.looseObject({
   log: z.literal('stdout').catch('stdout'),
@@ -89,19 +113,7 @@ export const shape = z.looseObject({
       enabled: iniBoolean.catch(true),
     })
     .catch({ enabled: true }),
-  i2pcontrol: z
-    .looseObject({
-      enabled: iniBoolean.catch(true),
-      address: z.literal('127.0.0.1').catch('127.0.0.1'),
-      port: iniNumber.catch(7650),
-      password: z.string().catch('itoopie'),
-    })
-    .catch({
-      enabled: true,
-      address: '127.0.0.1',
-      port: 7650,
-      password: 'itoopie',
-    }),
+  i2pcontrol: i2pControl.catch(() => i2pControl.parse({})),
   upnp: z
     .looseObject({
       enabled: iniBoolean.catch(false),
@@ -119,10 +131,41 @@ export const shape = z.looseObject({
     .catch({ transittunnels: 10000 }),
 })
 
-export const i2pdConfFile = FileHelper.ini(
+function parseI2pdConf(text: string): Record<string, unknown> {
+  const conf: Record<string, unknown> = Object.create(null)
+  const setOption = (key: string, value: unknown) => {
+    const dot = key.indexOf('.')
+    if (dot < 0) {
+      conf[key] = value
+    } else {
+      const name = key.slice(0, dot)
+      const section = conf[name]
+      const option = key.slice(dot + 1)
+      if (isIniSection(section)) section[option] = value
+      else conf[name] = { [option]: value }
+    }
+  }
+  const entries = collectVerbatimIni(readVerbatimIni(text))
+  for (const [name, value] of Object.entries(entries)) {
+    if (isIniSection(value)) {
+      const prefix = name.endsWith('.') ? name : `${name}.`
+      for (const [key, option] of Object.entries(value)) {
+        setOption(prefix + key, option)
+      }
+    } else {
+      setOption(name, value)
+    }
+  }
+  return conf
+}
+
+// I2PControl authenticates with the literal password in the file.
+export const i2pdConfFile = FileHelper.raw<z.infer<typeof shape>>(
   {
     base: sdk.volumes.i2pd,
     subpath: '/data/i2pd.conf',
   },
-  shape,
+  stringifyVerbatimIni,
+  parseI2pdConf,
+  (data) => shape.parse(data),
 )

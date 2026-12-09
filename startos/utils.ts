@@ -65,7 +65,7 @@ export const i2pSocksPort = 4447
 export const i2PSamAddress = `127.0.0.1:${i2pSamPort}`
 
 export const bitcoinMounts = sdk.Mounts.of().mountVolume({
-  volumeId: 'main',
+  volume: sdk.volumes.main,
   subpath: null,
   mountpoint: rootDir,
   readonly: false,
@@ -178,4 +178,73 @@ export const zmqBundle = {
   zmqpubrawtx: `tcp://[::]:${zmqPortTransaction}`,
   zmqpubhashtx: `tcp://[::]:${zmqPortTransaction}`,
   zmqpubsequence: `tcp://[::]:${zmqPortTransaction}`,
+}
+
+const trimIniWhitespace = (s: string) =>
+  s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
+
+export type VerbatimIniEntry = readonly [
+  section: string | undefined,
+  key: string,
+  value: string,
+]
+
+/** Reads INI entries in file order, keeping quotes and escapes literal. */
+export function* readVerbatimIni(text: string): Generator<VerbatimIniEntry> {
+  let section: string | undefined
+  for (const line of text.split('\n')) {
+    const entry = trimIniWhitespace(line.split('#')[0])
+    if (entry.startsWith('[') && entry.endsWith(']')) {
+      section = entry.slice(1, -1)
+      continue
+    }
+    const eq = entry.indexOf('=')
+    if (eq !== -1) {
+      yield [
+        section,
+        trimIniWhitespace(entry.slice(0, eq)),
+        trimIniWhitespace(entry.slice(eq + 1)),
+      ]
+    }
+  }
+}
+
+/** Groups INI entries by section and key, retaining repeated values. */
+export function collectVerbatimIni(
+  entries: Iterable<VerbatimIniEntry>,
+): Record<string, unknown> {
+  const conf: Record<string, unknown> = Object.create(null)
+  const sections: Record<string, Record<string, unknown>> = Object.create(null)
+  for (const [section, key, value] of entries) {
+    const group =
+      section === undefined ? conf : (sections[section] ??= Object.create(null))
+    group[key] = Object.hasOwn(group, key) ? [group[key], value].flat() : value
+  }
+  for (const [name, section] of Object.entries(sections)) conf[name] ??= section
+  return conf
+}
+
+export const isIniSection = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === 'object' && !Array.isArray(v)
+
+/** Writes INI values verbatim, omitting values containing `#` or a line break. */
+export function stringifyVerbatimIni(
+  conf: Record<string, unknown>,
+  section?: string,
+): string {
+  let text = ''
+  for (const [key, value] of Object.entries(conf))
+    if (value !== undefined && !isIniSection(value))
+      for (const v of [value].flat().map(String))
+        if (!/[#\r\n]/.test(v)) text += `${key}=${v}\n`
+  if (section && text) text = `[${section}]\n${text}`
+  for (const [key, value] of Object.entries(conf))
+    if (isIniSection(value)) {
+      const child = stringifyVerbatimIni(
+        value,
+        section ? `${section}.${key}` : key,
+      )
+      text += text && child ? `\n${child}` : child
+    }
+  return text
 }
