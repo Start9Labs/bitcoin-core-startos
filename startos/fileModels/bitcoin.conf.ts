@@ -910,8 +910,8 @@ function formToFile(
 function fromBitcoinConf(text: string) {
   const conf: Record<string, unknown> = Object.create(null)
   const sections: Record<string, Record<string, unknown>> = Object.create(null)
-  // Core trims only ASCII whitespace.
-  const trim = (s: string) => s.replace(/^[ \t\r\n\v\f]+|[ \t\r\n\v\f]+$/g, '')
+  // Core preserves vertical tabs and form feeds in config tokens.
+  const trim = (s: string) => s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
   for (const { section, key, value } of readVerbatimIni(text, trim)) {
     // Negation discards earlier connect entries in the default section.
     if (section === null && key === 'noconnect' && coreConfigBoolean(value)) {

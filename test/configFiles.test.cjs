@@ -86,11 +86,11 @@ test('blank text entries do not invalidate nonempty peer entries', () => {
 })
 
 for (const [before, peerLines, selection] of [
-  [
-    'connect=192.0.2.2:8333\nnoconnect=\u00a01\n',
-    ['connect=192.0.2.2:8333', 'noconnect=\u00a01'],
+  ...['\u00a01', '\v', '\f'].map((value) => [
+    `connect=192.0.2.2:8333\nnoconnect=${value}\n`,
+    ['connect=192.0.2.2:8333', `noconnect=${value}`],
     'connect',
-  ],
+  ]),
   [
     'connect=0\naddnode=192.0.2.1:8333\n',
     ['noconnect=1', 'addnode=192.0.2.1:8333'],
