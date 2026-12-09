@@ -117,6 +117,11 @@ for (const [before, peerLines, selection] of [
   ],
   ['noconnect=0\n', ['noconnect=0'], 'connect'],
   [
+    'connect=192.0.2.2:8333\nnoconnect=\u00a01\n',
+    ['connect=192.0.2.2:8333', 'noconnect=0'],
+    'connect',
+  ],
+  [
     'connect=192.0.2.2:8333\naddnode=192.0.2.1:8333\n',
     ['addnode=192.0.2.1:8333', 'connect=192.0.2.2:8333'],
     'connect',

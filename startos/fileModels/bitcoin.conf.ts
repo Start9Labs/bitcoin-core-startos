@@ -943,19 +943,21 @@ function formToFile(
 
 // Mirrors bitcoind's parser, which keeps quotes and backslashes as written.
 function fromBitcoinConf(text: string) {
+  // Core trims only ASCII whitespace.
+  const trim = (s: string) => s.replace(/^[ \t\r\n\v\f]+|[ \t\r\n\v\f]+$/g, '')
   const conf: Record<string, unknown> = {}
   const sections: Record<string, Record<string, unknown>> = {}
   let entries = conf
   for (const line of text.split('\n')) {
-    const entry = line.split('#')[0].trim()
+    const entry = trim(line.split('#')[0])
     if (entry.startsWith('[') && entry.endsWith(']')) {
       entries = sections[entry.slice(1, -1)] ??= {}
       continue
     }
     const eq = entry.indexOf('=')
     if (eq === -1) continue
-    const key = entry.slice(0, eq).trim()
-    const value = entry.slice(eq + 1).trim()
+    const key = trim(entry.slice(0, eq))
+    const value = trim(entry.slice(eq + 1))
     if (entries === conf && key === 'noconnect') {
       if (coreConfigBoolean(value)) {
         // Core discards targets before the last negation.
