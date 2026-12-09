@@ -183,24 +183,42 @@ export const zmqBundle = {
 const trimIniWhitespace = (s: string) =>
   s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
 
-/** Parses INI values without unquoting or unescaping them. */
-export function parseVerbatimIni(text: string): Record<string, unknown> {
-  const conf: Record<string, unknown> = Object.create(null)
-  const sections: Record<string, Record<string, unknown>> = Object.create(null)
-  let entries = conf
+export type VerbatimIniEntry = readonly [
+  section: string | undefined,
+  key: string,
+  value: string,
+]
+
+/** Reads INI entries in file order, keeping quotes and escapes literal. */
+export function* readVerbatimIni(text: string): Generator<VerbatimIniEntry> {
+  let section: string | undefined
   for (const line of text.split('\n')) {
     const entry = trimIniWhitespace(line.split('#')[0])
     if (entry.startsWith('[') && entry.endsWith(']')) {
-      entries = sections[entry.slice(1, -1)] ??= Object.create(null)
+      section = entry.slice(1, -1)
       continue
     }
     const eq = entry.indexOf('=')
-    if (eq === -1) continue
-    const key = trimIniWhitespace(entry.slice(0, eq))
-    const value = trimIniWhitespace(entry.slice(eq + 1))
-    entries[key] = Object.hasOwn(entries, key)
-      ? [entries[key], value].flat()
-      : value
+    if (eq !== -1) {
+      yield [
+        section,
+        trimIniWhitespace(entry.slice(0, eq)),
+        trimIniWhitespace(entry.slice(eq + 1)),
+      ]
+    }
+  }
+}
+
+/** Groups INI entries by section and key, retaining repeated values. */
+export function collectVerbatimIni(
+  entries: Iterable<VerbatimIniEntry>,
+): Record<string, unknown> {
+  const conf: Record<string, unknown> = Object.create(null)
+  const sections: Record<string, Record<string, unknown>> = Object.create(null)
+  for (const [section, key, value] of entries) {
+    const group =
+      section === undefined ? conf : (sections[section] ??= Object.create(null))
+    group[key] = Object.hasOwn(group, key) ? [group[key], value].flat() : value
   }
   for (const [name, section] of Object.entries(sections)) conf[name] ??= section
   return conf

@@ -22,7 +22,7 @@ require.extensions['.ts'] = (module, filename) => {
 const { bitcoinConfFile } = require('../startos/fileModels/bitcoin.conf.ts')
 const { i2pdConfFile } = require('../startos/fileModels/i2pd.conf.ts')
 
-for (const setting of ['connect=', 'connect=0', 'noconnect=1']) {
+for (const setting of ['connect=', 'connect=0', 'noconnect=1', 'noconnect=']) {
   test(`${setting} disables automatic peers across unrelated writes`, async (t) => {
     const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
     t.after(() => rm(dir, { recursive: true, force: true }))
@@ -50,6 +50,24 @@ for (const setting of ['connect=', 'connect=0', 'noconnect=1']) {
   })
 }
 
+test('a blank boolean enables the setting in bitcoin.conf', () => {
+  const parsed = bitcoinConfFile.validate(
+    bitcoinConfFile.readData('persistmempool=\n'),
+  )
+  assert.equal(parsed.persistmempool, true)
+  assert.match(bitcoinConfFile.writeData(parsed), /^persistmempool=1$/m)
+})
+
+test('Core’s all-types spellings keep the basic block filter index enabled', () => {
+  for (const value of ['', '1']) {
+    const parsed = bitcoinConfFile.validate(
+      bitcoinConfFile.readData(`blockfilterindex=${value}\n`),
+    )
+    assert.equal(parsed.blockfilters.blockfilterindex, true)
+    assert.match(bitcoinConfFile.writeData(parsed), /^blockfilterindex=basic$/m)
+  }
+})
+
 test('blank text entries do not invalidate nonempty peer entries', () => {
   for (const key of ['addnode', 'connect']) {
     const input = `blocknotify=\n${key}=\n${key}=192.0.2.1:8333\n`
@@ -70,6 +88,21 @@ for (const [before, peerLines, selection] of [
   [
     'noconnect=1\naddnode=192.0.2.1:8333\n',
     ['addnode=192.0.2.1:8333', 'noconnect=1'],
+    'connect',
+  ],
+  [
+    'connect=192.0.2.2:8333\nnoconnect=1\naddnode=192.0.2.1:8333\n',
+    ['addnode=192.0.2.1:8333', 'noconnect=1'],
+    'connect',
+  ],
+  [
+    'connect=192.0.2.2:8333\nnoconnect=1\nconnect=192.0.2.3:8333\n',
+    ['connect=192.0.2.3:8333'],
+    'connect',
+  ],
+  [
+    'connect=192.0.2.2:8333\nnoconnect=0\n',
+    ['connect=192.0.2.2:8333', 'noconnect=0'],
     'connect',
   ],
   [

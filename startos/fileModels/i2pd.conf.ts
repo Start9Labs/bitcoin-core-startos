@@ -1,11 +1,12 @@
 import { FileHelper, z } from '@start9labs/start-sdk'
 import { sdk } from '../sdk'
 import {
+  collectVerbatimIni,
   i2pControlPort,
   i2pSocksPort,
   i2pUiPort,
   isIniSection,
-  parseVerbatimIni,
+  readVerbatimIni,
   stringifyVerbatimIni,
 } from '../utils'
 
@@ -144,7 +145,8 @@ function parseI2pdConf(text: string): Record<string, unknown> {
       else conf[name] = { [option]: value }
     }
   }
-  for (const [name, value] of Object.entries(parseVerbatimIni(text))) {
+  const entries = collectVerbatimIni(readVerbatimIni(text))
+  for (const [name, value] of Object.entries(entries)) {
     if (isIniSection(value)) {
       const prefix = name.endsWith('.') ? name : `${name}.`
       for (const [key, option] of Object.entries(value)) {

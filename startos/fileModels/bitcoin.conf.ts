@@ -4,17 +4,19 @@ import { totalmem } from 'os'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
+  collectVerbatimIni,
   i2PSamAddress,
-  parseVerbatimIni,
   peerPortInternal,
   peerPortLocal,
   peerPortOnionLoopback,
+  readVerbatimIni,
   rpcallowip,
   rpcallowipPruned,
   rpcbind,
   rpcbindPruned,
   rpccookiefile,
   stringifyVerbatimIni,
+  type VerbatimIniEntry,
   zmqBundle,
 } from '../utils'
 
@@ -41,9 +43,12 @@ const iniNumber = z
   .optional()
   .catch(undefined)
 
+const coreConfigBoolean = (value: string) =>
+  value === '' || !!Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1])
+
 const iniBoolean = z
   .union([
-    z.string().transform((s) => !!Number(s)),
+    z.string().transform(coreConfigBoolean),
     z.number().transform((n) => !!n),
     z.boolean(),
   ])
@@ -110,6 +115,7 @@ export const shape = z.looseObject({
   whitelist: iniStringArray,
   v2transport: iniBoolean,
   connect: iniStringArray,
+  noconnect: z.enum(['0', '1']).optional().catch(undefined),
   addnode: iniStringArray,
   maxconnections: z
     .union([
@@ -158,17 +164,7 @@ export const shape = z.looseObject({
   coinstatsindex: iniBoolean,
   txindex: iniBoolean,
   peerbloomfilters: iniBoolean,
-  blockfilterindex: z
-    .union([
-      z.literal('basic'),
-      z.union([
-        z.string().transform((s) => !!Number(s)),
-        z.number().transform((n) => !!n),
-        z.boolean(),
-      ]),
-    ])
-    .optional()
-    .catch(undefined),
+  blockfilterindex: z.union([z.literal('basic'), iniBoolean]),
   peerblockfilters: iniBoolean,
   natpmp: iniBoolean,
   // Must-be-absent: this build logs "Ignoring unknown configuration value" for it on every start.
@@ -624,16 +620,7 @@ export const fullConfigSpec = sdk.InputSpec.of({
   }),
 })
 
-const noConnect = '1'
 const connectZero = '0'
-
-type ConnectOptions = { connect?: unknown; noconnect?: unknown }
-
-const hasNoConnect = (options?: ConnectOptions) =>
-  options?.connect === undefined && options?.noconnect === noConnect
-
-const usesConnect = (options?: ConnectOptions) =>
-  options?.connect !== undefined || hasNoConnect(options)
 
 const nonEmptyPeers = (peers?: (string | undefined)[]) =>
   peers?.filter((peer): peer is string => !!peer) ?? []
@@ -680,7 +667,7 @@ function fileToForm(
     rpcworkqueue,
   } = input
 
-  const connectMode = usesConnect(input)
+  const connectMode = input.connect !== undefined
   const peers = connectMode
     ? nonEmptyPeers(input.connect).filter((peer) => peer !== connectZero)
     : nonEmptyPeers(input.addnode)
@@ -716,7 +703,7 @@ function fileToForm(
     dbcache: dbcache ?? null,
     dbbatchsize: dbbatchsize ?? null,
     blockfilters: {
-      blockfilterindex: blockfilterindex === 'basic',
+      blockfilterindex: !!blockfilterindex,
       peerblockfilters,
     },
     peerbloomfilters,
@@ -804,8 +791,8 @@ function formToFile(
   const addnode =
     connectpeer?.selection === 'addnode'
       ? peers
-      : connect && usesConnect(raw)
-        ? nonEmptyPeers(raw?.addnode)
+      : connect && raw?.connect !== undefined
+        ? nonEmptyPeers(raw.addnode)
         : undefined
 
   return {
@@ -881,12 +868,9 @@ function formToFile(
     i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
     connect: connect?.length ? connect : undefined,
     // Older package revisions reject connect=0 as a peer address.
-    noconnect:
-      connect && !connect.length
-        ? noConnect
-        : hasNoConnect(raw)
-          ? undefined
-          : raw?.noconnect,
+    noconnect: connect
+      ? (raw?.noconnect ?? (connect.length ? undefined : '1'))
+      : undefined,
     addnode,
     maxconnections: maxconnections ?? undefined,
     blocksonly: blocksonly ?? undefined,
@@ -895,6 +879,32 @@ function formToFile(
     rpcservertimeout: rpcservertimeout ?? undefined,
     rpcthreads: rpcthreads ?? undefined,
     rpcworkqueue: rpcworkqueue ?? undefined,
+  }
+}
+
+function fromBitcoinConf(text: string) {
+  const otherEntries: VerbatimIniEntry[] = []
+  let connect: { peers: string[]; doubleNegative?: '0' } | undefined
+  for (const entry of readVerbatimIni(text)) {
+    const [section, key, value] = entry
+    if (section !== undefined || (key !== 'connect' && key !== 'noconnect')) {
+      otherEntries.push(entry)
+      continue
+    }
+    connect ??= { peers: [] }
+    if (key === 'connect') {
+      connect.peers.push(value)
+    } else if (coreConfigBoolean(value)) {
+      // Core discards targets before the last negation.
+      connect = { peers: [] }
+    } else {
+      connect.doubleNegative = '0'
+    }
+  }
+  return {
+    ...collectVerbatimIni(otherEntries),
+    connect: connect?.peers,
+    noconnect: connect?.doubleNegative,
   }
 }
 
@@ -907,7 +917,7 @@ export const bitcoinConfFile = FileHelper.string(
   },
   fullConfigSpec.partialValidator,
   {
-    onRead: (text: string) => fileToForm(shape.parse(parseVerbatimIni(text))),
+    onRead: (text: string) => fileToForm(shape.parse(fromBitcoinConf(text))),
     onWrite: (form) =>
       stringifyVerbatimIni(stringifyPrimitives(formToFile(form))),
   },
