@@ -67,6 +67,7 @@ const DROPPED = [
   '10:58:15@96/warn - Garlic: Payload for router AEAD verification failed',
   '10:58:05@96/warn - Garlic: Payload section AEAD decryption failed',
   '10:58:20@96/error - Garlic: Incoming sessions come too often',
+  "10:59:00@96/error - ElGamal decrypt hash doesn't match",
   '03:03:13@603/error - I2PControl: RouterInfo unknown request Token',
   // Header-format drift must not blind the matcher: a leading date token,
   // fractional seconds, or an alphanumeric thread id still parses.

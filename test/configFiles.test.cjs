@@ -20,6 +20,7 @@ require.extensions['.ts'] = (module, filename) => {
 }
 
 const { bitcoinConfFile } = require('../startos/fileModels/bitcoin.conf.ts')
+const { i2pdConfFile } = require('../startos/fileModels/i2pd.conf.ts')
 
 for (const setting of ['connect=', 'connect=0']) {
   test(`${setting} disables automatic peers across unrelated writes`, async (t) => {
@@ -112,3 +113,41 @@ test('switching from Add Node to Connect drops the old Add Node list', async (t)
     'connect=192.0.2.2:8333',
   ])
 })
+
+for (const [name, contents, password] of [
+  [
+    'literal punctuation',
+    '[i2pcontrol]\nport=17650\npassword=literal=;value\n',
+    'literal=;value',
+  ],
+  [
+    'an existing quoted password',
+    '[i2pcontrol]\nport=17650\npassword="literal=value"\n',
+    '"literal=value"',
+  ],
+  [
+    'dotted keys and a boolean-looking password',
+    'i2pcontrol.port=17650\ni2pcontrol.password=false\n',
+    'false',
+  ],
+]) {
+  test(`i2pd.conf preserves ${name} through an init merge`, async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), 'i2pd-conf-'))
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    const path = join(dir, 'i2pd.conf')
+    const conf = i2pdConfFile.withPath(path)
+    await writeFile(path, contents + '[persist]\nnetdbinterval=90\n')
+
+    const before = (await conf.read().once()).i2pcontrol
+    assert.equal(before.password, password)
+    assert.equal(before.port, 17650)
+
+    await conf.merge({}, {})
+
+    const text = await readFile(path, 'utf8')
+    assert.ok(text.includes('[i2pcontrol]\n'))
+    assert.ok(text.split('\n').includes(`password=${password}`))
+    assert.ok(text.includes('[persist]\nnetdbinterval=90\n'))
+    assert.deepEqual((await conf.read().once()).i2pcontrol, before)
+  })
+}
