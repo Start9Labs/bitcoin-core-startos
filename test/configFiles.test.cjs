@@ -82,7 +82,10 @@ test('a final scalar negation survives an unrelated merge but not an edit', asyn
   t.after(() => rm(dir, { recursive: true, force: true }))
   const path = join(dir, 'bitcoin.conf')
   const conf = bitcoinConfFile.withPath(path)
-  await writeFile(path, 'blocksonly=1\nnoblocksonly=1\nincludeconf=other.conf\n')
+  await writeFile(
+    path,
+    'blocksonly=1\nnoblocksonly=1\nincludeconf=other.conf\n',
+  )
   await writeFile(join(dir, 'other.conf'), 'blocksonly=1\n')
 
   assert.equal((await conf.read().once()).blocksonly, false)
