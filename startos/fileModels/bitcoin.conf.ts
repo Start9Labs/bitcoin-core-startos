@@ -15,6 +15,12 @@ import {
   rpccookiefile,
   zmqBundle,
 } from '../utils'
+import {
+  readVerbatimIni,
+  writeVerbatimIni as toBitcoinConf,
+} from './verbatimIni'
+
+export { toBitcoinConf }
 
 // INI coercion helpers: INI parsing returns strings, with duplicate keys producing arrays.
 // Each uses .catch(undefined) to match the old optional(t) = t.optional().onMismatch(undefined)
@@ -142,7 +148,7 @@ export const shape = z.looseObject({
   assumevalid: iniString,
 
   // Other
-  blocknotify: iniString,
+  blocknotify: iniString.transform((value) => value || undefined),
   blockreservedweight: iniNumber,
   prune: z
     .union([
@@ -503,7 +509,7 @@ export const fullConfigSpec = sdk.InputSpec.of({
   connectpeer: Value.union({
     name: i18n('Connect Peer'),
     description: i18n(
-      '- Add Node: connect to these nodes in addition to the peers Bitcoin finds itself.\n- Connect: connect only to these nodes. Bitcoin makes no other outbound connections.',
+      '- Add Node: connect to these nodes in addition to the peers Bitcoin finds itself.\n- Connect: disable automatic outbound connections. Saving an existing Connect configuration keeps any hand-written addnode entries in bitcoin.conf.',
     ),
     default: 'addnode',
     variants: Variants.of({
@@ -514,10 +520,7 @@ export const fullConfigSpec = sdk.InputSpec.of({
             List.text(
               {
                 name: i18n('Connect Nodes'),
-                minLength: 1,
-                description: i18n(
-                  'Add addresses of nodes for Bitcoin to EXCLUSIVELY connect to.',
-                ),
+                description: i18n('Node addresses. The list can be empty.'),
               },
               {
                 patterns: [
@@ -625,6 +628,11 @@ export const fullConfigSpec = sdk.InputSpec.of({
   }),
 })
 
+const legacyEmptyConnect = '0'
+
+const nonEmptyPeers = (peers?: (string | undefined)[]) =>
+  peers?.filter((peer): peer is string => !!peer) ?? []
+
 function fileToForm(
   input: z.infer<typeof shape>,
 ): T.DeepPartial<typeof fullConfigSpec._TYPE> {
@@ -668,6 +676,8 @@ function fileToForm(
     rpcthreads,
     rpcworkqueue,
   } = input
+
+  const peers = nonEmptyPeers(connect ?? addnode)
 
   return {
     raw: input ?? {},
@@ -721,8 +731,8 @@ function fileToForm(
       value: {
         peers:
           connect !== undefined
-            ? [connect].flat().filter((x): x is string => x !== undefined)
-            : [addnode].flat().filter((x): x is string => x !== undefined),
+            ? peers.filter((peer) => peer !== legacyEmptyConnect)
+            : peers,
       },
     },
     maxconnections,
@@ -790,6 +800,15 @@ function formToFile(
   const keepsI2p = !raw?.i2psam && selected.includes('i2p')
   const dropI2p = keepsI2p && withoutI2p.length > 0
   const onlynetOut = dropI2p ? withoutI2p : [...selected, ...unlisted]
+  const peers = nonEmptyPeers(connectpeer?.value?.peers)
+  const connect = connectpeer?.selection === 'connect' ? peers : undefined
+  // Hand-written addnode entries stay beside a Connect list the file already had.
+  const addnode =
+    connectpeer?.selection === 'addnode'
+      ? peers
+      : connect && raw?.connect !== undefined
+        ? nonEmptyPeers([raw.addnode ?? []].flat())
+        : undefined
 
   return {
     ...raw,
@@ -837,7 +856,7 @@ function formToFile(
         : blockfilters.blockfilterindex
           ? 'basic'
           : false,
-    blocknotify: blocknotify || undefined,
+    blocknotify: blocknotify ?? undefined,
     blockreservedweight: blockreservedweight ?? undefined,
     blockreconstructionextratxn: blockreconstructionextratxn ?? undefined,
     prune: prune ?? 0,
@@ -862,14 +881,10 @@ function formToFile(
     v2transport: v2transport ?? undefined,
     onlynet: onlynetOut.length ? onlynetOut : undefined,
     i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
-    connect:
-      connectpeer?.selection === 'connect'
-        ? (connectpeer.value?.peers?.filter((a) => !!a) as string[] | undefined)
-        : undefined,
-    addnode:
-      connectpeer?.selection === 'addnode'
-        ? (connectpeer.value?.peers?.filter((a) => !!a) as string[] | undefined)
-        : undefined,
+    // SDK 4 requires an address for every connect entry.
+    connect: connect?.length ? connect : undefined,
+    noconnect: connect?.length === 0 ? true : raw?.noconnect,
+    addnode,
     maxconnections: maxconnections ?? undefined,
     blocksonly: blocksonly ?? undefined,
 
@@ -882,46 +897,29 @@ function formToFile(
 
 // Mirrors bitcoind's parser, which keeps quotes and backslashes as written.
 function fromBitcoinConf(text: string) {
-  const conf: Record<string, unknown> = {}
-  const sections: Record<string, Record<string, unknown>> = {}
-  let entries = conf
-  for (const line of text.split('\n')) {
-    const entry = line.split('#')[0].trim()
-    if (entry.startsWith('[') && entry.endsWith(']')) {
-      entries = sections[entry.slice(1, -1)] ??= {}
+  const conf: Record<string, unknown> = Object.create(null)
+  const sections: Record<string, Record<string, unknown>> = Object.create(null)
+  for (const { section, key, value } of readVerbatimIni(text, (s) =>
+    s.trim(),
+  )) {
+    // Negation discards earlier connect entries in the default section.
+    if (
+      section === null &&
+      key === 'noconnect' &&
+      (value === '' || Number.parseInt(value, 10))
+    ) {
+      conf.connect = []
+      delete conf.noconnect
       continue
     }
-    const eq = entry.indexOf('=')
-    if (eq === -1) continue
-    const key = entry.slice(0, eq).trim()
-    const value = entry.slice(eq + 1).trim()
+    const entries =
+      section === null ? conf : (sections[section] ??= Object.create(null))
     entries[key] = Object.hasOwn(entries, key)
       ? [entries[key], value].flat()
       : value
   }
   for (const [name, section] of Object.entries(sections)) conf[name] ??= section
   return conf
-}
-
-export function toBitcoinConf(
-  conf: Record<string, unknown>,
-  section?: string,
-): string {
-  const isSection = (v: unknown): v is Record<string, unknown> =>
-    !!v && typeof v === 'object' && !Array.isArray(v)
-  let text = ''
-  for (const [key, value] of Object.entries(conf))
-    if (value !== undefined && !isSection(value))
-      for (const v of [value].flat().map(String))
-        // bitcoind reads a value only to the end of its line or its first #, so one holding either cannot be written.
-        if (!/[#\r\n]/.test(v)) text += `${key}=${v}\n`
-  if (section && text) text = `[${section}]\n${text}`
-  for (const [key, value] of Object.entries(conf))
-    if (isSection(value)) {
-      const child = toBitcoinConf(value, section ? `${section}.${key}` : key)
-      text += text && child ? `\n${child}` : child
-    }
-  return text
 }
 
 export const bitcoinConfFile = FileHelper.string(

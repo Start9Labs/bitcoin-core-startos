@@ -1,16 +1,31 @@
 import { FileHelper, z } from '@start9labs/start-sdk'
 import { sdk } from '../sdk'
-import { i2pSocksPort, i2pUiPort } from '../utils'
+import { i2pControlPort, i2pSocksPort, i2pUiPort } from '../utils'
+import { readVerbatimIni, writeVerbatimIni } from './verbatimIni'
 
 const iniNumber = z
   .union([z.string().transform(Number), z.number()])
   .pipe(z.number())
 
 const iniBoolean = z.union([
-  z.string().transform((s) => !!Number(s)),
-  z.number().transform((n) => !!n),
   z.boolean(),
+  z
+    .string()
+    .toLowerCase()
+    .pipe(
+      z.union([
+        z.enum(['', '1', 'on', 'yes', 'true']).transform(() => true),
+        z.enum(['0', 'off', 'no', 'false']).transform(() => false),
+      ]),
+    ),
 ])
+
+const i2pControlShape = z.looseObject({
+  enabled: iniBoolean.catch(true),
+  address: z.literal('127.0.0.1').catch('127.0.0.1'),
+  port: iniNumber.catch(i2pControlPort),
+  password: z.string().catch('itoopie'),
+})
 
 export const shape = z.looseObject({
   log: z.literal('stdout').catch('stdout'),
@@ -89,19 +104,7 @@ export const shape = z.looseObject({
       enabled: iniBoolean.catch(true),
     })
     .catch({ enabled: true }),
-  i2pcontrol: z
-    .looseObject({
-      enabled: iniBoolean.catch(true),
-      address: z.literal('127.0.0.1').catch('127.0.0.1'),
-      port: iniNumber.catch(7650),
-      password: z.string().catch('itoopie'),
-    })
-    .catch({
-      enabled: true,
-      address: '127.0.0.1',
-      port: 7650,
-      password: 'itoopie',
-    }),
+  i2pcontrol: i2pControlShape.catch(() => i2pControlShape.parse({})),
   upnp: z
     .looseObject({
       enabled: iniBoolean.catch(false),
@@ -119,10 +122,32 @@ export const shape = z.looseObject({
     .catch({ transittunnels: 10000 }),
 })
 
-export const i2pdConfFile = FileHelper.ini(
+// i2pd treats quotes, semicolons and backslashes in values as literal.
+function fromI2pdConf(text: string) {
+  const globals: Record<string, string> = Object.create(null)
+  const sections: Record<string, Record<string, string>> = Object.create(null)
+  const trim = (s: string) => s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
+  for (const { section, key, value } of readVerbatimIni(text, trim)) {
+    const prefix =
+      section === null ? '' : section.endsWith('.') ? section : `${section}.`
+    const option = prefix + key
+    const dot = option.indexOf('.')
+    if (dot === -1) {
+      globals[option] = value
+    } else {
+      const entries = (sections[option.slice(0, dot)] ??= Object.create(null))
+      entries[option.slice(dot + 1)] = value
+    }
+  }
+  return { ...globals, ...sections }
+}
+
+export const i2pdConfFile = FileHelper.raw<z.infer<typeof shape>>(
   {
     base: sdk.volumes.i2pd,
     subpath: '/data/i2pd.conf',
   },
-  shape,
+  writeVerbatimIni,
+  fromI2pdConf,
+  (data) => shape.parse(data),
 )
