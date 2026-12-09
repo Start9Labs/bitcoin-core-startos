@@ -1,6 +1,7 @@
 import { FileHelper, T, utils, z } from '@start9labs/start-sdk'
 import { statfs } from 'fs/promises'
 import { totalmem } from 'os'
+import { isDeepStrictEqual } from 'util'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
@@ -55,6 +56,31 @@ const iniBoolean = z
   .optional()
   .catch(undefined)
 
+const coreScalarShape = {
+  persistmempool: iniBoolean,
+  datacarrier: iniBoolean,
+  permitbaremultisig: iniBoolean,
+  v2transport: iniBoolean,
+  blocksonly: iniBoolean,
+  i2pacceptincoming: iniBoolean,
+  disablewallet: iniBoolean,
+  avoidpartialspends: iniBoolean,
+  coinstatsindex: iniBoolean,
+  txindex: iniBoolean,
+  peerbloomfilters: iniBoolean,
+  blockfilterindex: z
+    .union([
+      z.literal('basic'),
+      z.enum(['', '1', '0']).transform((value) => value !== '0'),
+      z.literal([0, 1]).transform(Boolean),
+      z.boolean(),
+    ])
+    .optional()
+    .catch(undefined),
+  peerblockfilters: iniBoolean,
+  natpmp: iniBoolean,
+}
+
 export const minPrune = 550
 export const minConnections = 40
 
@@ -97,12 +123,9 @@ export const shape = z.looseObject({
   rpcworkqueue: iniNumber,
 
   // Mempool
-  persistmempool: iniBoolean,
   maxmempool: iniNumber,
   mempoolexpiry: iniNumber,
-  datacarrier: iniBoolean,
   datacarriersize: iniNumber,
-  permitbaremultisig: iniBoolean,
   minrelaytxfee: iniNumber,
   bytespersigop: iniNumber,
 
@@ -113,7 +136,6 @@ export const shape = z.looseObject({
   onlynet: iniStringArray,
   externalip: iniStringArray,
   whitelist: iniStringArray,
-  v2transport: iniBoolean,
   connect: iniStringArray,
   noconnect: z.enum(['0', '1']).optional().catch(undefined),
   addnode: iniStringArray,
@@ -127,13 +149,9 @@ export const shape = z.looseObject({
     .transform((v) => (v < minConnections ? minConnections : v))
     .optional()
     .catch(undefined),
-  blocksonly: iniBoolean,
   i2psam: z.literal(i2PSamAddress).optional().catch(undefined),
-  i2pacceptincoming: iniBoolean,
 
   // Wallet
-  disablewallet: iniBoolean,
-  avoidpartialspends: iniBoolean,
   discardfee: iniNumber,
 
   // ZMQ
@@ -161,15 +179,10 @@ export const shape = z.looseObject({
     .pipe(z.number())
     .transform((v) => (v > 0 && v < minPrune ? minPrune : v))
     .catch(0),
-  coinstatsindex: iniBoolean,
-  txindex: iniBoolean,
-  peerbloomfilters: iniBoolean,
-  blockfilterindex: z.union([z.literal('basic'), iniBoolean]),
-  peerblockfilters: iniBoolean,
-  natpmp: iniBoolean,
   // Must-be-absent: this build logs "Ignoring unknown configuration value" for it on every start.
   consensusrules: z.undefined().optional().catch(undefined),
   maxuploadtarget: iniNumber,
+  ...coreScalarShape,
 })
 
 function stringifyPrimitives(a: unknown): any {
@@ -625,6 +638,9 @@ const connectZero = '0'
 const nonEmptyPeers = (peers?: (string | undefined)[]) =>
   peers?.filter((peer): peer is string => !!peer) ?? []
 
+const connectTargets = (peers?: (string | undefined)[]) =>
+  nonEmptyPeers(peers).filter((peer) => peer !== connectZero)
+
 function fileToForm(
   input: z.infer<typeof shape>,
 ): T.DeepPartial<typeof fullConfigSpec._TYPE> {
@@ -669,7 +685,7 @@ function fileToForm(
 
   const connectMode = input.connect !== undefined
   const peers = connectMode
-    ? nonEmptyPeers(input.connect).filter((peer) => peer !== connectZero)
+    ? connectTargets(input.connect)
     : nonEmptyPeers(input.addnode)
 
   return {
@@ -692,7 +708,7 @@ function fileToForm(
     txindex,
     coinstatsindex,
     wallet: {
-      enable: !disablewallet,
+      enable: disablewallet === undefined ? null : !disablewallet,
       avoidpartialspends,
       discardfee,
     },
@@ -703,7 +719,9 @@ function fileToForm(
     dbcache: dbcache ?? null,
     dbbatchsize: dbbatchsize ?? null,
     blockfilters: {
-      blockfilterindex: !!blockfilterindex,
+      // Omitted prefill selects the action's default.
+      blockfilterindex:
+        blockfilterindex === undefined ? null : !!blockfilterindex,
       peerblockfilters,
     },
     peerbloomfilters,
@@ -787,6 +805,9 @@ function formToFile(
   const onlynetOut = dropI2p ? withoutI2p : [...selected, ...unlisted]
   const peers = nonEmptyPeers(connectpeer?.value?.peers)
   const connect = connectpeer?.selection === 'connect' ? peers : undefined
+  const keepsDoubleNegative =
+    raw?.noconnect === '0' &&
+    isDeepStrictEqual(connect, connectTargets(raw.connect))
   // Hand-written addnode entries stay beside a Connect list the file already had.
   const addnode =
     connectpeer?.selection === 'addnode'
@@ -831,15 +852,19 @@ function formToFile(
     discardfee: wallet?.discardfee ?? undefined,
 
     // Other
-    txindex: prune ? false : (txindex ?? undefined),
+    // Pruning requires an explicit txindex=0, not an overridable negation.
+    ...(prune
+      ? { txindex: false, notxindex: undefined }
+      : { txindex: txindex ?? undefined }),
     coinstatsindex: coinstatsindex ?? undefined,
     peerbloomfilters: peerbloomfilters ?? undefined,
     peerblockfilters: blockfilters?.peerblockfilters ?? undefined,
+    // All-types mode skips validation of later index names.
     blockfilterindex:
       blockfilters?.blockfilterindex == null
         ? undefined
         : blockfilters.blockfilterindex
-          ? 'basic'
+          ? raw?.blockfilterindex || 'basic'
           : false,
     blocknotify: blocknotify ?? undefined,
     blockreservedweight: blockreservedweight ?? undefined,
@@ -868,9 +893,11 @@ function formToFile(
     i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
     connect: connect?.length ? connect : undefined,
     // Older package revisions reject connect=0 as a peer address.
-    noconnect: connect
-      ? (raw?.noconnect ?? (connect.length ? undefined : '1'))
-      : undefined,
+    noconnect: keepsDoubleNegative
+      ? '0'
+      : connect?.length === 0
+        ? '1'
+        : undefined,
     addnode,
     maxconnections: maxconnections ?? undefined,
     blocksonly: blocksonly ?? undefined,
@@ -884,27 +911,36 @@ function formToFile(
 
 function fromBitcoinConf(text: string) {
   const otherEntries: VerbatimIniEntry[] = []
-  let connect: { peers: string[]; doubleNegative?: '0' } | undefined
+  const settings = new Map<string, (string | true)[]>()
   for (const entry of readVerbatimIni(text)) {
     const [section, key, value] = entry
-    if (section !== undefined || (key !== 'connect' && key !== 'noconnect')) {
+    const name = key.startsWith('no') ? key.slice(2) : key
+    if (
+      section !== undefined ||
+      (name !== 'connect' && !Object.hasOwn(coreScalarShape, name))
+    ) {
       otherEntries.push(entry)
       continue
     }
-    connect ??= { peers: [] }
-    if (key === 'connect') {
-      connect.peers.push(value)
-    } else if (coreConfigBoolean(value)) {
-      // Core discards targets before the last negation.
-      connect = { peers: [] }
-    } else {
-      connect.doubleNegative = '0'
-    }
+    const setting = name === key ? value : !coreConfigBoolean(value)
+    const values = settings.get(name) ?? []
+    if (setting === false) values.length = 0
+    else values.push(setting)
+    settings.set(name, values)
+  }
+
+  const connect = settings.get('connect')
+  settings.delete('connect')
+  const conf = collectVerbatimIni(otherEntries)
+  for (const [name, values] of settings) {
+    // Core reads the first scalar value after the last negation.
+    conf[name] = values[0] ?? false
+    if (!values.length) conf[`no${name}`] = '1'
   }
   return {
-    ...collectVerbatimIni(otherEntries),
-    connect: connect?.peers,
-    noconnect: connect?.doubleNegative,
+    ...conf,
+    connect: connect?.filter((peer) => typeof peer === 'string'),
+    noconnect: connect?.includes(true) ? '0' : undefined,
   }
 }
 
@@ -918,7 +954,16 @@ export const bitcoinConfFile = FileHelper.string(
   fullConfigSpec.partialValidator,
   {
     onRead: (text: string) => fileToForm(shape.parse(fromBitcoinConf(text))),
-    onWrite: (form) =>
-      stringifyVerbatimIni(stringifyPrimitives(formToFile(form))),
+    onWrite: (form) => {
+      const conf = formToFile(form)
+      for (const name of Object.keys(coreScalarShape)) {
+        const negated = `no${name}`
+        if (conf[negated] !== '1') continue
+        // A later includeconf assignment can override a negation.
+        if (conf[name] === false) delete conf[name]
+        else delete conf[negated]
+      }
+      return stringifyVerbatimIni(stringifyPrimitives(conf))
+    },
   },
 )
