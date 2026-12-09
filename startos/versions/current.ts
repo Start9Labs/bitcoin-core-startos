@@ -7,15 +7,15 @@ export const current = VersionInfo.of({
   version: '32.1:8',
   releaseNotes: {
     en_US:
-      'Rebuilt with StartOS SDK 5.0, which requires StartOS 0.4.3 or newer. Stopping Bitcoin no longer waits on a health check that is still running, and its peer, ZMQ and local RPC ports are forwarded over TCP only. The built-in I2P router is updated to i2pd 3.0.',
+      'Stopping Bitcoin no longer waits for a running health check. An empty Connect list in Peer Settings turns off automatic outbound connections. The built-in I2P router now uses i2pd 3.0.',
     es_ES:
-      'Reconstruido con el SDK 5.0 de StartOS, que requiere StartOS 0.4.3 o posterior. Detener Bitcoin ya no espera a una comprobación de estado en curso, y sus puertos de pares, ZMQ y RPC local se reenvían solo por TCP. El enrutador I2P integrado se actualiza a i2pd 3.0.',
+      'Detener Bitcoin ya no espera a una comprobación de estado en curso. Una lista vacía en el modo Conectar de los ajustes de pares desactiva las conexiones salientes automáticas. El enrutador I2P integrado ahora usa i2pd 3.0.',
     de_DE:
-      'Mit StartOS SDK 5.0 neu gebaut, das StartOS 0.4.3 oder neuer erfordert. Das Stoppen von Bitcoin wartet nicht mehr auf eine laufende Zustandsprüfung, und seine Peer-, ZMQ- und lokalen RPC-Ports werden nur noch über TCP weitergeleitet. Der eingebaute I2P-Router wird auf i2pd 3.0 aktualisiert.',
+      'Das Stoppen von Bitcoin wartet nicht mehr auf eine laufende Zustandsprüfung. Eine leere Liste im Modus Verbinden deaktiviert automatische ausgehende Verbindungen. Der integrierte I2P-Router verwendet jetzt i2pd 3.0.',
     pl_PL:
-      'Przebudowano z użyciem StartOS SDK 5.0, który wymaga StartOS 0.4.3 lub nowszego. Zatrzymanie Bitcoina nie czeka już na trwającą kontrolę stanu, a jego porty peer, ZMQ i lokalnego RPC są przekierowywane wyłącznie przez TCP. Wbudowany router I2P zaktualizowano do i2pd 3.0.',
+      'Zatrzymanie Bitcoina nie czeka już na trwającą kontrolę stanu. Pusta lista w trybie Połącz wyłącza automatyczne połączenia wychodzące. Wbudowany router I2P korzysta teraz z i2pd 3.0.',
     fr_FR:
-      "Reconstruit avec le SDK 5.0 de StartOS, qui nécessite StartOS 0.4.3 ou une version ultérieure. L'arrêt de Bitcoin n'attend plus un contrôle d'état en cours, et ses ports pair, ZMQ et RPC local ne sont plus redirigés qu'en TCP. Le routeur I2P intégré passe à i2pd 3.0.",
+      'L’arrêt de Bitcoin n’attend plus la fin d’un contrôle d’état en cours. Une liste vide en mode Connecter désactive les connexions sortantes automatiques. Le routeur I2P intégré utilise désormais i2pd 3.0.',
   },
   migrations: {
     up: IMPOSSIBLE,
