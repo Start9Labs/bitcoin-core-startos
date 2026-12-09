@@ -728,7 +728,7 @@ function fileToForm(input: z.infer<typeof shape>): BitcoinConf {
     txindex,
     coinstatsindex,
     wallet: {
-      enable: !disablewallet,
+      enable: disablewallet === undefined ? undefined : !disablewallet,
       avoidpartialspends,
       discardfee,
     },
@@ -739,7 +739,8 @@ function fileToForm(input: z.infer<typeof shape>): BitcoinConf {
     dbcache: dbcache ?? null,
     dbbatchsize: dbbatchsize ?? null,
     blockfilters: {
-      blockfilterindex: !!blockfilterindex,
+      blockfilterindex:
+        blockfilterindex === undefined ? undefined : !!blockfilterindex,
       peerblockfilters,
     },
     peerbloomfilters,
