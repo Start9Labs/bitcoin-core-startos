@@ -719,8 +719,9 @@ function fileToForm(
     dbcache: dbcache ?? null,
     dbbatchsize: dbbatchsize ?? null,
     blockfilters: {
+      // Omitted prefill selects the action's default.
       blockfilterindex:
-        blockfilterindex === undefined ? undefined : !!blockfilterindex,
+        blockfilterindex === undefined ? null : !!blockfilterindex,
       peerblockfilters,
     },
     peerbloomfilters,
