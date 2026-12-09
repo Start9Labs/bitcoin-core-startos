@@ -102,6 +102,22 @@ test('a final scalar negation survives an unrelated merge but not an edit', asyn
   assert.deepEqual(text.match(/^(?:no)?blocksonly=.*$/gm), ['blocksonly=1'])
 })
 
+test('enabling pruning writes an explicit transaction index override', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(path, 'notxindex=1\nincludeconf=other.conf\n')
+  await writeFile(join(dir, 'other.conf'), 'txindex=1\n')
+
+  await conf.merge({}, { prune: 550 })
+
+  const text = await readFile(path, 'utf8')
+  assert.match(text, /^prune=550$/m)
+  assert.match(text, /^includeconf=other\.conf$/m)
+  assert.deepEqual(text.match(/^(?:no)?txindex=.*$/gm), ['txindex=0'])
+})
+
 test('Core’s enabled block filter settings survive a save', () => {
   for (const text of [
     'blockfilterindex=\n',
