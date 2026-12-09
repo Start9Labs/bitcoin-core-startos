@@ -1,6 +1,8 @@
 import { FileHelper, z } from '@start9labs/start-sdk'
 import { sdk } from '../sdk'
-import { i2pSocksPort, i2pUiPort } from '../utils'
+import { i2pControlPort, i2pSocksPort, i2pUiPort } from '../utils'
+
+const defaultI2pControlPassword = 'itoopie'
 
 const iniNumber = z
   .union([z.string().transform(Number), z.number()])
@@ -11,6 +13,13 @@ const iniBoolean = z.union([
   z.number().transform((n) => !!n),
   z.boolean(),
 ])
+
+const i2pControl = z.looseObject({
+  enabled: iniBoolean.catch(true),
+  address: z.literal('127.0.0.1').catch('127.0.0.1'),
+  port: iniNumber.catch(i2pControlPort),
+  password: z.string().catch(defaultI2pControlPassword),
+})
 
 export const shape = z.looseObject({
   log: z.literal('stdout').catch('stdout'),
@@ -89,19 +98,7 @@ export const shape = z.looseObject({
       enabled: iniBoolean.catch(true),
     })
     .catch({ enabled: true }),
-  i2pcontrol: z
-    .looseObject({
-      enabled: iniBoolean.catch(true),
-      address: z.literal('127.0.0.1').catch('127.0.0.1'),
-      port: iniNumber.catch(7650),
-      password: z.string().catch('itoopie'),
-    })
-    .catch({
-      enabled: true,
-      address: '127.0.0.1',
-      port: 7650,
-      password: 'itoopie',
-    }),
+  i2pcontrol: i2pControl.catch(() => i2pControl.parse({})),
   upnp: z
     .looseObject({
       enabled: iniBoolean.catch(false),
@@ -125,4 +122,31 @@ export const i2pdConfFile = FileHelper.ini(
     subpath: '/data/i2pd.conf',
   },
   shape,
+)
+
+const trimConfigWhitespace = (value: string) =>
+  value.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
+
+// Boost's config parser keeps quotes and backslashes in the password.
+export function readI2pControlPassword(text: string): string {
+  let prefix = ''
+  for (const entry of text.split('\n')) {
+    const line = trimConfigWhitespace(entry.split('#', 1)[0])
+    if (line.startsWith('[') && line.endsWith(']')) {
+      const section = line.slice(1, -1)
+      prefix = !section || section.endsWith('.') ? section : `${section}.`
+      continue
+    }
+    const eq = line.indexOf('=')
+    if (eq === -1) continue
+    const key = `${prefix}${trimConfigWhitespace(line.slice(0, eq))}`
+    if (key === 'i2pcontrol.password') {
+      return trimConfigWhitespace(line.slice(eq + 1))
+    }
+  }
+  return defaultI2pControlPassword
+}
+
+export const i2pControlPassword = FileHelper.string(i2pdConfFile.path).read(
+  readI2pControlPassword,
 )

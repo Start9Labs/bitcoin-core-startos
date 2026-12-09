@@ -4,18 +4,18 @@ import { sdk } from '../sdk'
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '32.1:7',
+  version: '32.1:8',
   releaseNotes: {
     en_US:
-      'Bitcoin advertises a clearnet address to other nodes only when one is published on the Peer interface.',
+      'Stopping Bitcoin no longer waits for a running health check. An empty Connect list in Peer Settings turns off automatic outbound connections. The built-in I2P router now uses i2pd 3.0.',
     es_ES:
-      'Bitcoin anuncia una dirección clearnet a otros nodos solo cuando hay una publicada en la interfaz Peer.',
+      'Detener Bitcoin ya no espera a una comprobación de estado en curso. Una lista vacía en el modo Conectar de los ajustes de pares desactiva las conexiones salientes automáticas. El enrutador I2P integrado ahora usa i2pd 3.0.',
     de_DE:
-      'Bitcoin gibt anderen Knoten nur dann eine Clearnet-Adresse bekannt, wenn auf der Peer-Schnittstelle eine veröffentlicht ist.',
+      'Das Stoppen von Bitcoin wartet nicht mehr auf eine laufende Zustandsprüfung. Eine leere Liste im Modus Verbinden deaktiviert automatische ausgehende Verbindungen. Der integrierte I2P-Router verwendet jetzt i2pd 3.0.',
     pl_PL:
-      'Bitcoin ogłasza innym węzłom adres clearnet tylko wtedy, gdy jest on opublikowany w interfejsie Peer.',
+      'Zatrzymanie Bitcoina nie czeka już na trwającą kontrolę stanu. Pusta lista w trybie Połącz wyłącza automatyczne połączenia wychodzące. Wbudowany router I2P korzysta teraz z i2pd 3.0.',
     fr_FR:
-      "Bitcoin n'annonce une adresse clearnet aux autres nœuds que lorsqu'une adresse est publiée sur l'interface Peer.",
+      'L’arrêt de Bitcoin n’attend plus la fin d’un contrôle d’état en cours. Une liste vide en mode Connecter désactive les connexions sortantes automatiques. Le routeur I2P intégré utilise désormais i2pd 3.0.',
   },
   migrations: {
     up: IMPOSSIBLE,
@@ -23,6 +23,7 @@ export const current = VersionInfo.of({
     down: async ({ effects }) => clearOnionTarget(sdk, effects, onionBinding),
     // Any line's install that has run its own copies of every migration updates here directly.
     other: {
+      '=32.1:7': { up: async () => {} },
       '=32.1:6': { up: async () => {} },
       '=32.1:5': { up: async () => {} },
       '=32.1:4': { up: async () => {} },
