@@ -114,7 +114,9 @@ Three values are coerced rather than enforced: a `prune` target between 1 and th
 
 **An empty Connect list disables automatic outbound connections.** The file model reads `connect=` and `connect=0` as empty and saves the restriction as `noconnect=1`. Older revisions keep the flag on downgrade even though they do not show it in Peer Settings. An empty Add Node list does not restrict automatic connections. Saving an existing Connect configuration preserves hand-written `addnode=` entries.
 
-In the default section, a negating `noconnect` discards earlier `connect` targets. Core treats `noconnect=0` as a target, not a negation. The file model preserves that hidden target on unrelated saves and drops it when the Connect list changes.
+In the default section, a negating `noconnect` discards earlier `connect` targets, not later ones. Core treats `noconnect=0` as a target, not a negation. The file model preserves that hidden target while the visible Connect list is unchanged.
+
+Modeled booleans and `blockfilterindex` in this file’s default section use Core’s first effective value after the last negation. An unrelated save keeps a final negation so a later `includeconf` value can still apply.
 
 ### i2pd.conf
 
