@@ -699,7 +699,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
               const netStatus = info?.['i2p.router.net.status']
               const knownPeers = info?.['i2p.router.netdb.knownpeers']
               const activePeers = info?.['i2p.router.netdb.activepeers']
-              if (netStatus == null || knownPeers == null || activePeers == null) {
+              if (
+                netStatus == null ||
+                knownPeers == null ||
+                activePeers == null
+              ) {
                 return {
                   result: 'starting' as const,
                   message: i18n('Starting the I2P router'),

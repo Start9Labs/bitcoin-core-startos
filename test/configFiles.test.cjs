@@ -123,7 +123,10 @@ for (const [settings, password] of [
     t.after(() => rm(dir, { recursive: true, force: true }))
     const path = join(dir, 'i2pd.conf')
     const conf = i2pdConfFile.withPath(path)
-    await writeFile(path, `${settings}\n[http]\nenabled=off\n[sam]\nenabled=ON\n`)
+    await writeFile(
+      path,
+      `${settings}\n[http]\nenabled=off\n[sam]\nenabled=ON\n`,
+    )
 
     const expectedControl = {
       enabled: true,
