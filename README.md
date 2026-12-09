@@ -112,7 +112,7 @@ Three values are coerced rather than enforced: a `prune` target between 1 and th
 
 **An empty Connect list disables automatic outbound connections.** File writes preserve that restriction as `noconnect=1`, including when the original file had `connect=` or `connect=0`. Older package revisions require an address on every `connect` line and preserve `noconnect` as a hand-written setting. On a rollback to a revision that does not show the flag in Peer Settings, remove it from the file to re-enable automatic connections. Hand-written `addnode=` lines stay beside a Connect list the file already had. An empty Add Node list does not restrict automatic connections.
 
-Modeled booleans and `blockfilterindex` in this file’s default section use Core’s first effective value after the last negation. An unrelated save keeps a final negation so a later `includeconf` value can still apply.
+Modeled booleans and `blockfilterindex` in this file’s default section use Core’s first effective value after the last negation. An unrelated save keeps a final negation so a later `includeconf` value can still apply. Pruning writes an explicit `txindex=0` instead.
 
 ### i2pd.conf
 
