@@ -114,7 +114,7 @@ Three values are coerced rather than enforced: a `prune` target between 1 and th
 
 In the default section, a negating `noconnect` discards earlier `connect` targets, not later ones. Core treats `noconnect=0` as a target, not a negation. The file model preserves that hidden target while the visible Connect list is unchanged.
 
-Modeled booleans and `blockfilterindex` in this file’s default section use Core’s first effective value after the last negation. An unrelated save keeps a final negation so a later `includeconf` value can still apply.
+Modeled booleans and `blockfilterindex` in this file’s default section use Core’s first effective value after the last negation. An unrelated save keeps a final negation so a later `includeconf` value can still apply. Pruning writes an explicit `txindex=0` instead.
 
 ### i2pd.conf
 
