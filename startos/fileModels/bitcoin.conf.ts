@@ -705,7 +705,8 @@ function fileToForm(input: z.infer<typeof shape>): BitcoinConf {
     rpcworkqueue,
   } = input
 
-  const peers = nonEmptyPeers(connect ?? addnode)
+  const peers =
+    connect === undefined ? nonEmptyPeers(addnode) : connectTargets(connect)
 
   return {
     raw: input ?? {},
@@ -757,9 +758,7 @@ function fileToForm(input: z.infer<typeof shape>): BitcoinConf {
     connectpeer: {
       selection:
         connect !== undefined ? ('connect' as const) : ('addnode' as const),
-      value: {
-        peers: connect !== undefined ? connectTargets(connect) : peers,
-      },
+      value: { peers },
     },
     maxconnections,
     blocksonly,
