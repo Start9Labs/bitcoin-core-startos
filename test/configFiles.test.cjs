@@ -165,6 +165,8 @@ test('an unrelated merge keeps wallet and block filter settings unset for an inc
     'blockfilterindex=1\npeerblockfilters=1\ndisablewallet=1\n',
   )
 
+  const prefill = await conf.read().once()
+  assert.equal(prefill.blockfilters.blockfilterindex, null)
   await conf.merge({}, { dbcache: 512 })
 
   const text = await readFile(path, 'utf8')
