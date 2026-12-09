@@ -64,6 +64,35 @@ const i2pControlRpc = (
     req.end(body)
   })
 
+// i2pd 3.0 refuses every I2PControl method but `Authenticate` without a
+// token, and a token expires after an hour.
+let i2pControlToken: string | undefined
+const invalidTokenCode = -32602
+
+const i2pControlRouterInfo = async (
+  signal: AbortSignal,
+  password: string | undefined,
+) => {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (!i2pControlToken) {
+      const auth = await i2pControlRpc(signal, 'Authenticate', {
+        API: 1,
+        Password: password ?? 'itoopie',
+      })
+      i2pControlToken = auth?.result?.Token
+      if (!i2pControlToken) return auth
+    }
+    const info = await i2pControlRpc(signal, 'RouterInfo', {
+      'i2p.router.net.status': null,
+      'i2p.router.netdb.knownpeers': null,
+      'i2p.router.netdb.activepeers': null,
+      Token: i2pControlToken,
+    })
+    if (info?.error?.code !== invalidTokenCode) return info
+    i2pControlToken = undefined
+  }
+}
+
 /**
  * "Still starting", carrying bitcoind's own reason when it gave one.
  * bitcoin-cli exits |code| and writes `error code: <n>`, `error message:`, then
@@ -642,13 +671,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
           gracePeriod: 5 * 60 * 1000,
           fn: async (signal) => {
             try {
-              // i2pd never validates the I2PControl token (PurpleI2P/i2pd#2138)
-              // and logs an error for `Token` as an unknown RouterInfo field.
-              const info = await i2pControlRpc(signal, 'RouterInfo', {
-                'i2p.router.net.status': null,
-                'i2p.router.netdb.knownpeers': null,
-                'i2p.router.netdb.activepeers': null,
-              })
+              const info = await i2pControlRouterInfo(
+                signal,
+                i2pdConf?.i2pcontrol.password,
+              )
               const netStatus = info?.result?.['i2p.router.net.status']
               const knownPeers = info?.result?.['i2p.router.netdb.knownpeers']
               const activePeers = info?.result?.['i2p.router.netdb.activepeers']

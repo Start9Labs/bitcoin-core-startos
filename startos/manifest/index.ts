@@ -36,7 +36,7 @@ export const manifest = setupManifest({
     },
     i2pd: {
       source: {
-        dockerTag: 'purplei2p/i2pd:release-2.58.0',
+        dockerTag: 'purplei2p/i2pd:release-3.0.0',
       },
       arch: ['x86_64', 'aarch64'],
       emulateMissing: true,
