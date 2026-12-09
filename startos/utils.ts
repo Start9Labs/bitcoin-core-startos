@@ -64,8 +64,7 @@ export const i2pSocksPort = 4447
 
 export const i2PSamAddress = `127.0.0.1:${i2pSamPort}`
 
-const trimConf = (text: string) =>
-  text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
+const trimConf = (text: string) => text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
 
 /** Strips `#` comments; quotes and backslashes stay literal. */
 export function* verbatimConfEntries(text: string) {
@@ -102,7 +101,10 @@ export function writeVerbatimConf(
   if (section && text) text = `[${section}]\n${text}`
   for (const [key, value] of Object.entries(conf))
     if (isSection(value)) {
-      const child = writeVerbatimConf(value, section ? `${section}.${key}` : key)
+      const child = writeVerbatimConf(
+        value,
+        section ? `${section}.${key}` : key,
+      )
       text += text && child ? `\n${child}` : child
     }
   return text

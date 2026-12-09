@@ -114,7 +114,13 @@ test('switching from Add Node to Connect drops the old Add Node list', async (t)
   ])
 })
 
-for (const password of ['one=two;three', '"one=two"', 'one\\;two', 'true', '']) {
+for (const password of [
+  'one=two;three',
+  '"one=two"',
+  'one\\;two',
+  'true',
+  '',
+]) {
   test(`I2PControl reads and preserves the literal password ${JSON.stringify(password)}`, async (t) => {
     const dir = await mkdtemp(join(tmpdir(), 'i2pd-conf-'))
     t.after(() => rm(dir, { recursive: true, force: true }))
