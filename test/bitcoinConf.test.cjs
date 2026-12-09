@@ -58,15 +58,60 @@ test('the first boolean is used and a blank value enables it', () => {
   assert.match(bitcoinConfFile.writeData(parsed), /^persistmempool=1$/m)
 })
 
-test('Core’s all-types spellings keep the basic block filter index enabled', () => {
+for (const settings of [
+  'noblocksonly=0\nblocksonly=0\nblocksonly=1\n',
+  'blocksonly=0\nnoblocksonly=1\nblocksonly=1\nblocksonly=0\n',
+]) {
+  test(`preserves Blocks Only on merge (${JSON.stringify(settings)})`, async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    const path = join(dir, 'bitcoin.conf')
+    const conf = bitcoinConfFile.withPath(path)
+    await writeFile(path, settings)
+
+    assert.equal((await conf.read().once()).blocksonly, true)
+    await conf.merge({}, { dbcache: 512 })
+
+    const text = await readFile(path, 'utf8')
+    assert.deepEqual(text.match(/^(?:no)?blocksonly=.*$/gm), ['blocksonly=1'])
+  })
+}
+
+test('a final scalar negation survives an unrelated merge but not an edit', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(
+    path,
+    'blocksonly=1\nnoblocksonly=1\nincludeconf=other.conf\n',
+  )
+  await writeFile(join(dir, 'other.conf'), 'blocksonly=1\n')
+
+  assert.equal((await conf.read().once()).blocksonly, false)
+  await conf.merge({}, { dbcache: 512 })
+  let text = await readFile(path, 'utf8')
+  assert.match(text, /^includeconf=other\.conf$/m)
+  assert.deepEqual(text.match(/^(?:no)?blocksonly=.*$/gm), ['noblocksonly=1'])
+
+  await conf.merge({}, { blocksonly: true })
+  text = await readFile(path, 'utf8')
+  assert.deepEqual(text.match(/^(?:no)?blocksonly=.*$/gm), ['blocksonly=1'])
+})
+
+test('Core’s enabled block filter settings survive a save', () => {
   for (const text of [
     'blockfilterindex=\n',
     'blockfilterindex=1\n',
     'blockfilterindex=1\nblockfilterindex=basic\n',
+    'blockfilterindex=0\nnoblockfilterindex=1\nblockfilterindex=basic\n',
   ]) {
     const parsed = bitcoinConfFile.validate(bitcoinConfFile.readData(text))
     assert.equal(parsed.blockfilters.blockfilterindex, true)
-    assert.match(bitcoinConfFile.writeData(parsed), /^blockfilterindex=basic$/m)
+    const output = bitcoinConfFile.writeData(parsed)
+    assert.deepEqual(output.match(/^(?:no)?blockfilterindex=.*$/gm), [
+      'blockfilterindex=basic',
+    ])
   }
 })
 
