@@ -25,7 +25,7 @@ const {
 } = require('../startos/fileModels/bitcoin.conf.ts')
 const { i2pdConfFile } = require('../startos/fileModels/i2pd.conf.ts')
 
-for (const setting of ['connect=', 'connect=0']) {
+for (const setting of ['connect=', 'connect=0', 'noconnect=1', 'noconnect=']) {
   test(`${setting} disables automatic peers across unrelated writes`, async (t) => {
     const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
     t.after(() => rm(dir, { recursive: true, force: true }))
@@ -39,7 +39,10 @@ for (const setting of ['connect=', 'connect=0']) {
     assert.equal(expectsOutboundPeers(parsed), false)
 
     await conf.merge({}, { dbcache: 512 })
-    assert.match(await readFile(path, 'utf8'), /^connect=0$/m)
+    const text = await readFile(path, 'utf8')
+    assert.match(text, /^noconnect=1$/m)
+    assert.doesNotMatch(text, /^connect=/m)
+    assert.equal(expectsOutboundPeers(await conf.read().once()), false)
 
     await conf.merge(
       {},
@@ -47,10 +50,18 @@ for (const setting of ['connect=', 'connect=0']) {
         connectpeer: { selection: 'addnode', value: { peers: [] } },
       },
     )
-    assert.doesNotMatch(await readFile(path, 'utf8'), /^connect=/m)
+    assert.doesNotMatch(await readFile(path, 'utf8'), /^(?:no)?connect=/m)
     assert.equal(expectsOutboundPeers(await conf.read().once()), true)
   })
 }
+
+test('a blank boolean enables the setting in bitcoin.conf', () => {
+  const parsed = bitcoinConfFile.validate(
+    bitcoinConfFile.readData('persistmempool=\n'),
+  )
+  assert.equal(parsed.persistmempool, true)
+  assert.match(bitcoinConfFile.writeData(parsed), /^persistmempool=1$/m)
+})
 
 test('blank text entries do not invalidate nonempty peer entries', () => {
   for (const key of ['addnode', 'connect']) {
@@ -66,7 +77,22 @@ test('blank text entries do not invalidate nonempty peer entries', () => {
 for (const [before, peerLines, selection] of [
   [
     'connect=0\naddnode=192.0.2.1:8333\n',
-    ['connect=0', 'addnode=192.0.2.1:8333'],
+    ['noconnect=1', 'addnode=192.0.2.1:8333'],
+    'connect',
+  ],
+  [
+    'connect=192.0.2.2:8333\nnoconnect=1\naddnode=192.0.2.1:8333\n',
+    ['noconnect=1', 'addnode=192.0.2.1:8333'],
+    'connect',
+  ],
+  [
+    'noconnect=1\nconnect=192.0.2.1:8333\n',
+    ['connect=192.0.2.1:8333'],
+    'connect',
+  ],
+  [
+    'connect=192.0.2.1:8333\nnoconnect=0\n',
+    ['connect=192.0.2.1:8333', 'noconnect=0'],
     'connect',
   ],
   [
@@ -89,7 +115,10 @@ for (const [before, peerLines, selection] of [
     await conf.merge({}, { maxmempool: 256 })
 
     const text = await readFile(path, 'utf8')
-    assert.deepEqual(text.match(/^(?:connect|addnode)=.*$/gm) ?? [], peerLines)
+    assert.deepEqual(
+      (text.match(/^(?:noconnect|connect|addnode)=.*$/gm) ?? []).sort(),
+      peerLines.toSorted(),
+    )
     assert.doesNotMatch(text, /^blocknotify=/m)
     const merged = await conf.read().once()
     assert.equal(merged.connectpeer.selection, selection)
@@ -124,17 +153,18 @@ test('switching from Add Node to Connect drops the old Add Node list', async (t)
     {},
     { connectpeer: { selection: 'connect', value: { peers: [] } } },
   )
-  assert.match(await readFile(path, 'utf8'), /^connect=0$/m)
+  assert.match(await readFile(path, 'utf8'), /^noconnect=1$/m)
   assert.equal(expectsOutboundPeers(await conf.read().once()), false)
 })
 
-for (const password of [
-  String.raw`token=padding;\literal`,
-  '"token=padding"',
-  'true',
-  '\u00a0token\u00a0',
+for (const [input, password = input] of [
+  [String.raw`token=padding;\literal`],
+  ['"token=padding"'],
+  ['"p=w#x"', '"p=w'],
+  ['true'],
+  ['\u00a0token\u00a0'],
 ]) {
-  test(`i2pd preserves literal settings for ${JSON.stringify(password)}`, async (t) => {
+  test(`i2pd reads the effective password for ${JSON.stringify(input)}`, async (t) => {
     const dir = await mkdtemp(join(tmpdir(), 'i2pd-conf-'))
     t.after(() => rm(dir, { recursive: true, force: true }))
     const path = join(dir, 'i2pd.conf')
@@ -145,7 +175,7 @@ for (const password of [
         'i2pcontrol.port=17650',
         '[i2pcontrol.]',
         'enabled=ON',
-        `password=${password}`,
+        `password=${input}`,
         '[socksproxy.inbound]',
         'quantity=6',
         '',

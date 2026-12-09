@@ -39,9 +39,12 @@ const iniNumber = z
   .optional()
   .catch(undefined)
 
+const coreConfigBoolean = (value: string) =>
+  value === '' || !!Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1])
+
 const iniBoolean = z
   .union([
-    z.string().transform((s) => !!Number(s)),
+    z.string().transform(coreConfigBoolean),
     z.number().transform((n) => !!n),
     z.boolean(),
   ])
@@ -110,6 +113,7 @@ export const shape = z.looseObject({
   v2transport: iniBoolean,
   privatebroadcast: iniBoolean,
   connect: iniStringArray,
+  noconnect: z.enum(['0', '1']).optional().catch(undefined),
   addnode: iniStringArray,
   maxconnections: z
     .union([
@@ -158,17 +162,7 @@ export const shape = z.looseObject({
   coinstatsindex: iniBoolean,
   txindex: iniBoolean,
   peerbloomfilters: iniBoolean,
-  blockfilterindex: z
-    .union([
-      z.literal('basic'),
-      z.union([
-        z.string().transform((s) => !!Number(s)),
-        z.number().transform((n) => !!n),
-        z.boolean(),
-      ]),
-    ])
-    .optional()
-    .catch(undefined),
+  blockfilterindex: z.union([z.literal('basic'), iniBoolean]),
   peerblockfilters: iniBoolean,
   natpmp: iniBoolean,
   // Must-be-absent: this build logs "Ignoring unknown configuration value" for it on every start.
@@ -637,7 +631,7 @@ export const fullConfigSpec = sdk.InputSpec.of({
 
 type BitcoinConf = T.DeepPartial<typeof fullConfigSpec._TYPE>
 
-const noAutomaticPeers = '0'
+const legacyEmptyConnect = '0'
 
 const nonEmptyPeers = (peers?: (string | undefined)[]) =>
   peers?.filter((peer): peer is string => !!peer) ?? []
@@ -750,7 +744,7 @@ function fileToForm(input: z.infer<typeof shape>): BitcoinConf {
       value: {
         peers:
           connect !== undefined
-            ? peers.filter((peer) => peer !== noAutomaticPeers)
+            ? peers.filter((peer) => peer !== legacyEmptyConnect)
             : peers,
       },
     },
@@ -898,8 +892,11 @@ function formToFile(input: BitcoinConf): z.infer<typeof shape> {
     privatebroadcast: privatebroadcast ?? undefined,
     onlynet: onlynetOut.length ? onlynetOut : undefined,
     i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
-    // An empty Connect list still disables automatic peer discovery.
-    connect: connect && !connect.length ? [noAutomaticPeers] : connect,
+    connect: connect?.length ? connect : undefined,
+    // Earlier package revisions reject `connect=0` as an invalid peer.
+    noconnect: connect
+      ? (raw?.noconnect ?? (connect.length ? undefined : '1'))
+      : undefined,
     addnode,
     maxconnections: maxconnections ?? undefined,
     blocksonly: blocksonly ?? undefined,
@@ -917,6 +914,17 @@ function fromBitcoinConf(text: string) {
   for (const { section, key, value } of readVerbatimIni(text)) {
     const entries =
       section === null ? conf : (sections[section] ??= Object.create(null))
+    if (section === null && key === 'noconnect') {
+      if (coreConfigBoolean(value)) {
+        conf.connect = []
+        delete conf.noconnect
+      } else {
+        // Core treats double negation as the literal peer "1".
+        conf.connect ??= []
+        conf.noconnect = '0'
+      }
+      continue
+    }
     entries[key] = Object.hasOwn(entries, key)
       ? [entries[key], value].flat()
       : value
