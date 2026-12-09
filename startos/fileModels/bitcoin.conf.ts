@@ -41,12 +41,21 @@ const iniNumber = z
   .optional()
   .catch(undefined)
 
+const coreConfigBoolean = (value: string) =>
+  value === '' || !!Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1])
+
+const firstConfigValue = (value: unknown) =>
+  Array.isArray(value) ? value[0] : value
+
 const iniBoolean = z
-  .union([
-    z.string().transform((s) => !!Number(s)),
-    z.number().transform((n) => !!n),
-    z.boolean(),
-  ])
+  .preprocess(
+    firstConfigValue,
+    z.union([
+      z.string().transform(coreConfigBoolean),
+      z.number().transform((n) => !!n),
+      z.boolean(),
+    ]),
+  )
   .optional()
   .catch(undefined)
 
@@ -158,14 +167,15 @@ export const shape = z.looseObject({
   txindex: iniBoolean,
   peerbloomfilters: iniBoolean,
   blockfilterindex: z
-    .union([
-      z.literal('basic'),
+    .preprocess(
+      firstConfigValue,
       z.union([
-        z.string().transform((s) => !!Number(s)),
-        z.number().transform((n) => !!n),
+        z.literal('basic'),
+        z.enum(['', '1', '0']).transform((value) => value !== '0'),
+        z.literal([0, 1]).transform(Boolean),
         z.boolean(),
       ]),
-    ])
+    )
     .optional()
     .catch(undefined),
   peerblockfilters: iniBoolean,
@@ -693,7 +703,7 @@ function fileToForm(
     dbcache: dbcache ?? null,
     dbbatchsize: dbbatchsize ?? null,
     blockfilters: {
-      blockfilterindex: blockfilterindex === 'basic',
+      blockfilterindex: !!blockfilterindex,
       peerblockfilters,
     },
     peerbloomfilters,
