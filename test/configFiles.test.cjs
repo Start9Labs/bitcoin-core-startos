@@ -54,6 +54,26 @@ for (const setting of ['connect=', 'connect=0', 'noconnect=1']) {
   })
 }
 
+test('the first boolean is used and a blank value enables it', () => {
+  const parsed = bitcoinConfFile.validate(
+    bitcoinConfFile.readData('persistmempool=\npersistmempool=0\n'),
+  )
+  assert.equal(parsed.persistmempool, true)
+  assert.match(bitcoinConfFile.writeData(parsed), /^persistmempool=1$/m)
+})
+
+test('Core’s all-types spellings keep the basic block filter index enabled', () => {
+  for (const text of [
+    'blockfilterindex=\n',
+    'blockfilterindex=1\n',
+    'blockfilterindex=1\nblockfilterindex=basic\n',
+  ]) {
+    const parsed = bitcoinConfFile.validate(bitcoinConfFile.readData(text))
+    assert.equal(parsed.blockfilters.blockfilterindex, true)
+    assert.match(bitcoinConfFile.writeData(parsed), /^blockfilterindex=basic$/m)
+  }
+})
+
 test('blank text entries do not invalidate nonempty peer entries', () => {
   for (const key of ['addnode', 'connect']) {
     const input = `blocknotify=\n${key}=\n${key}=192.0.2.1:8333\n`
