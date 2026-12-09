@@ -48,6 +48,7 @@ const iniNumber = z
 const coreConfigBoolean = (value: string) =>
   value === '' || !!Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1])
 
+// Core uses the first scalar assignment within a config section.
 const firstConfigValue = (value: unknown) =>
   Array.isArray(value) ? value[0] : value
 
@@ -909,15 +910,11 @@ function formToFile(
 function fromBitcoinConf(text: string) {
   const conf: Record<string, unknown> = Object.create(null)
   const sections: Record<string, Record<string, unknown>> = Object.create(null)
-  for (const { section, key, value } of readVerbatimIni(text, (s) =>
-    s.trim(),
-  )) {
+  // Core trims only ASCII whitespace.
+  const trim = (s: string) => s.replace(/^[ \t\r\n\v\f]+|[ \t\r\n\v\f]+$/g, '')
+  for (const { section, key, value } of readVerbatimIni(text, trim)) {
     // Negation discards earlier connect entries in the default section.
-    if (
-      section === null &&
-      key === 'noconnect' &&
-      (value === '' || Number.parseInt(value, 10))
-    ) {
+    if (section === null && key === 'noconnect' && coreConfigBoolean(value)) {
       conf.connect = []
       delete conf.noconnect
       continue
