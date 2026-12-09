@@ -22,7 +22,10 @@ require.extensions['.ts'] = (module, filename) => {
 const { bitcoinConfFile } = require('../startos/fileModels/bitcoin.conf.ts')
 const { i2pdConfFile } = require('../startos/fileModels/i2pd.conf.ts')
 
-for (const setting of ['connect=', 'connect=0']) {
+const peerDirectives = (text) =>
+  text.match(/^(?:noconnect|connect|addnode)=.*$/gm) ?? []
+
+for (const setting of ['connect=', 'connect=0', 'noconnect=1']) {
   test(`${setting} disables automatic peers across unrelated writes`, async (t) => {
     const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
     t.after(() => rm(dir, { recursive: true, force: true }))
@@ -35,7 +38,10 @@ for (const setting of ['connect=', 'connect=0']) {
     assert.deepEqual(connectpeer.value.peers, [])
 
     await conf.merge({}, { dbcache: 512 })
-    assert.match(await readFile(path, 'utf8'), /^connect=0$/m)
+    const text = await readFile(path, 'utf8')
+    assert.match(text, /^noconnect=1$/m)
+    assert.doesNotMatch(text, /^connect=/m)
+    assert.deepEqual((await conf.read().once()).connectpeer, connectpeer)
 
     await conf.merge(
       {},
@@ -43,7 +49,8 @@ for (const setting of ['connect=', 'connect=0']) {
         connectpeer: { selection: 'addnode', value: { peers: [] } },
       },
     )
-    assert.doesNotMatch(await readFile(path, 'utf8'), /^connect=/m)
+    assert.doesNotMatch(await readFile(path, 'utf8'), /^(?:no)?connect=/m)
+    assert.equal((await conf.read().once()).connectpeer.selection, 'addnode')
   })
 }
 
@@ -61,7 +68,18 @@ test('blank text entries do not invalidate nonempty peer entries', () => {
 for (const [before, peerLines, selection] of [
   [
     'connect=0\naddnode=192.0.2.1:8333\n',
-    ['connect=0', 'addnode=192.0.2.1:8333'],
+    ['noconnect=1', 'addnode=192.0.2.1:8333'],
+    'connect',
+  ],
+  [
+    'noconnect=1\naddnode=192.0.2.1:8333\n',
+    ['noconnect=1', 'addnode=192.0.2.1:8333'],
+    'connect',
+  ],
+  ['connect=192.0.2.1:8333\nnoconnect=1\n', ['noconnect=1'], 'connect'],
+  [
+    'connect=192.0.2.1:8333\nnoconnect=1\nconnect=192.0.2.2:8333\n',
+    ['connect=192.0.2.2:8333'],
     'connect',
   ],
   [
@@ -84,7 +102,7 @@ for (const [before, peerLines, selection] of [
     await conf.merge({}, { maxmempool: 256 })
 
     const text = await readFile(path, 'utf8')
-    assert.deepEqual(text.match(/^(?:connect|addnode)=.*$/gm) ?? [], peerLines)
+    assert.deepEqual(peerDirectives(text).sort(), peerLines.slice().sort())
     assert.doesNotMatch(text, /^blocknotify=/m)
     const merged = await conf.read().once()
     assert.equal(merged.connectpeer.selection, selection)
@@ -92,27 +110,26 @@ for (const [before, peerLines, selection] of [
   })
 }
 
-test('switching from Add Node to Connect drops the old Add Node list', async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
-  const path = join(dir, 'bitcoin.conf')
-  const conf = bitcoinConfFile.withPath(path)
-  await writeFile(path, 'addnode=192.0.2.1:8333\n')
+for (const [peers, expected] of [
+  [[], 'noconnect=1'],
+  [['192.0.2.2:8333'], 'connect=192.0.2.2:8333'],
+]) {
+  test(`switching to ${expected} drops the old Add Node list`, async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    const path = join(dir, 'bitcoin.conf')
+    const conf = bitcoinConfFile.withPath(path)
+    await writeFile(path, 'addnode=192.0.2.1:8333\n')
 
-  await conf.merge(
-    {},
-    {
-      connectpeer: {
-        selection: 'connect',
-        value: { peers: ['192.0.2.2:8333'] },
-      },
-    },
-  )
-  const text = await readFile(path, 'utf8')
-  assert.deepEqual(text.match(/^(?:connect|addnode)=.*$/gm) ?? [], [
-    'connect=192.0.2.2:8333',
-  ])
-})
+    await conf.merge(
+      {},
+      { connectpeer: { selection: 'connect', value: { peers } } },
+    )
+    const text = await readFile(path, 'utf8')
+    assert.deepEqual(peerDirectives(text), [expected])
+    assert.deepEqual((await conf.read().once()).connectpeer.value.peers, peers)
+  })
+}
 
 for (const [name, contents, password] of [
   [
@@ -124,6 +141,11 @@ for (const [name, contents, password] of [
     'an existing quoted password',
     '[i2pcontrol]\nport=17650\npassword="literal=value"\n',
     '"literal=value"',
+  ],
+  [
+    'the effective password before a hash comment',
+    '[i2pcontrol]\nport=17650\npassword="literal=value#comment"\n',
+    '"literal=value',
   ],
   [
     'dotted keys and a boolean-looking password',

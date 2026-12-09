@@ -110,7 +110,7 @@ Three values are coerced rather than enforced: a `prune` target between 1 and th
 
 **Values are written verbatim.** bitcoind takes everything after the first `=` as the value, quotes and backslashes included, up to the end of the line or a `#`. The package quotes and escapes nothing, so a Block Notify command reaches the shell exactly as entered, and Block Notify and the peer lists refuse `#` and line breaks.
 
-**An empty Connect list disables automatic outbound connections.** File writes preserve that restriction as `connect=0`, including when the original file had a blank `connect=`. An empty Add Node list does not restrict automatic connections. Hand-written `addnode=` lines stay beside a Connect list the file already had, so `connect=0` with `addnode=` entries keeps those manual peers.
+**An empty Connect list disables automatic outbound connections.** File writes preserve that restriction as `noconnect=1`, including when the original file had `connect=` or `connect=0`. Older package revisions require an address on every `connect` line and preserve `noconnect` as a hand-written setting. On a rollback to a revision that does not show the flag in Peer Settings, remove it from the file to re-enable automatic connections. Hand-written `addnode=` lines stay beside a Connect list the file already had. An empty Add Node list does not restrict automatic connections.
 
 ### i2pd.conf
 
