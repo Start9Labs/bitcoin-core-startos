@@ -48,7 +48,6 @@ const iniNumber = z
 const coreConfigBoolean = (value: string) =>
   value === '' || !!Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1])
 
-// Core uses the first scalar assignment within a config section.
 const iniBoolean = z
   .union([
     z.string().transform(coreConfigBoolean),
@@ -859,11 +858,12 @@ function formToFile(
     coinstatsindex: coinstatsindex ?? undefined,
     peerbloomfilters: peerbloomfilters ?? undefined,
     peerblockfilters: blockfilters?.peerblockfilters ?? undefined,
+    // All-types mode skips validation of later index names.
     blockfilterindex:
       blockfilters?.blockfilterindex == null
         ? undefined
         : blockfilters.blockfilterindex
-          ? 'basic'
+          ? raw?.blockfilterindex || 'basic'
           : false,
     blocknotify: blocknotify ?? undefined,
     blockreservedweight: blockreservedweight ?? undefined,
@@ -910,7 +910,7 @@ function fromBitcoinConf(text: string) {
   const sections: Record<string, Record<string, unknown>> = Object.create(null)
   // Core preserves vertical tabs and form feeds in config tokens.
   const trim = (s: string) => s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
-  const settings = new Map<string, (string | true)[]>()
+  const settings = new Map<string, string | boolean>()
   for (const { section, key, value } of readVerbatimIni(text, trim)) {
     // Negation discards earlier connect entries in the default section.
     if (section === null && key === 'noconnect' && coreConfigBoolean(value)) {
@@ -920,12 +920,11 @@ function fromBitcoinConf(text: string) {
     }
     const name = key.startsWith('no') ? key.slice(2) : key
     if (section === null && Object.hasOwn(coreScalarShape, name)) {
-      // Core treats double negation as the literal value "1".
       const setting = name === key ? value : !coreConfigBoolean(value)
-      const values = settings.get(name) ?? []
-      if (setting === false) values.length = 0
-      else values.push(setting)
-      settings.set(name, values)
+      const previous = settings.get(name)
+      // The first assignment after the last negation wins.
+      if (setting === false || previous === false || previous === undefined)
+        settings.set(name, setting)
       continue
     }
     const entries =
@@ -935,10 +934,9 @@ function fromBitcoinConf(text: string) {
       : value
   }
   for (const [name, section] of Object.entries(sections)) conf[name] ??= section
-  for (const [name, values] of settings) {
-    // Core reads the first scalar value after the last negation.
-    conf[name] = values[0] ?? false
-    if (!values.length) conf[`no${name}`] = '1'
+  for (const [name, setting] of settings) {
+    conf[name] = setting
+    if (setting === false) conf[`no${name}`] = '1'
   }
   return conf
 }
