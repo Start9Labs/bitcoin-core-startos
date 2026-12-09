@@ -116,6 +116,8 @@ Three values are coerced rather than enforced: a `prune` target between 1 and th
 
 Modeled booleans and `blockfilterindex` in this file’s default section use Core’s first effective value after the last negation. An unrelated save keeps a final negation so a later `includeconf` value can still apply. Pruning writes an explicit `txindex=0` instead.
 
+An unrelated save preserves the block filter index’s all-types or named-filter mode.
+
 ### i2pd.conf
 
 The I2P health check uses the configured I2PControl port and the password as i2pd reads it. Quotes, backslashes, and semicolons are literal; `#` starts a comment.

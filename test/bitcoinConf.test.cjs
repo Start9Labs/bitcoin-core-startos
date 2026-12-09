@@ -115,20 +115,38 @@ test('enabling pruning writes an explicit transaction index override', async (t)
   assert.deepEqual(text.match(/^(?:no)?txindex=.*$/gm), ['txindex=0'])
 })
 
-test('Core’s enabled block filter settings survive a save', () => {
-  for (const text of [
-    'blockfilterindex=\n',
-    'blockfilterindex=1\n',
-    'blockfilterindex=1\nblockfilterindex=basic\n',
-    'blockfilterindex=0\nnoblockfilterindex=1\nblockfilterindex=basic\n',
+test('Core’s enabled block filter modes survive a save', () => {
+  for (const [text, setting] of [
+    ['blockfilterindex=\n', '1'],
+    ['blockfilterindex=1\n', '1'],
+    ['blockfilterindex=1\nblockfilterindex=basic\n', '1'],
+    [
+      'blockfilterindex=0\nnoblockfilterindex=1\nblockfilterindex=basic\n',
+      'basic',
+    ],
   ]) {
     const parsed = bitcoinConfFile.validate(bitcoinConfFile.readData(text))
     assert.equal(parsed.blockfilters.blockfilterindex, true)
     const output = bitcoinConfFile.writeData(parsed)
     assert.deepEqual(output.match(/^(?:no)?blockfilterindex=.*$/gm), [
-      'blockfilterindex=basic',
+      `blockfilterindex=${setting}`,
     ])
   }
+})
+
+test('an unrelated merge keeps all-types block filtering with an include', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(path, 'blockfilterindex=1\nincludeconf=filters.conf\n')
+  await writeFile(join(dir, 'filters.conf'), 'blockfilterindex=1\n')
+
+  await conf.merge({}, { dbcache: 512 })
+
+  const text = await readFile(path, 'utf8')
+  assert.match(text, /^includeconf=filters\.conf$/m)
+  assert.match(text, /^blockfilterindex=1$/m)
 })
 
 test('blank text entries do not invalidate nonempty peer entries', () => {
