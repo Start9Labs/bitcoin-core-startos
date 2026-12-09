@@ -20,6 +20,7 @@ require.extensions['.ts'] = (module, filename) => {
 }
 
 const { bitcoinConfFile } = require('../startos/fileModels/bitcoin.conf.ts')
+const { i2pdConfFile } = require('../startos/fileModels/i2pd.conf.ts')
 
 for (const setting of ['connect=', 'connect=0']) {
   test(`${setting} disables automatic peers across unrelated writes`, async (t) => {
@@ -112,3 +113,32 @@ test('switching from Add Node to Connect drops the old Add Node list', async (t)
     'connect=192.0.2.2:8333',
   ])
 })
+
+for (const [settings, password] of [
+  ['[i2pcontrol]\nport=17650\npassword=demo==;suffix', 'demo==;suffix'],
+  ['i2pcontrol.port=17650\ni2pcontrol.password="demo=="', '"demo=="'],
+]) {
+  test(`retains the literal I2PControl value ${password}`, async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), 'i2pd-conf-'))
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    const path = join(dir, 'i2pd.conf')
+    const conf = i2pdConfFile.withPath(path)
+    await writeFile(path, `${settings}\n[http]\nenabled=off\n[sam]\nenabled=ON\n`)
+
+    const expectedControl = {
+      enabled: true,
+      address: '127.0.0.1',
+      port: 17650,
+      password,
+    }
+    assert.deepEqual((await conf.read().once()).i2pcontrol, expectedControl)
+    await conf.merge({}, { bandwidth: 'O' })
+
+    const text = await readFile(path, 'utf8')
+    assert.ok(text.split('\n').includes(`password=${password}`))
+    const merged = await conf.read().once()
+    assert.deepEqual(merged.i2pcontrol, expectedControl)
+    assert.equal(merged.http.enabled, false)
+    assert.equal(merged.sam.enabled, true)
+  })
+}

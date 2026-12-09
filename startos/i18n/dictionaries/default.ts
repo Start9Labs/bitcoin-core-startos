@@ -302,6 +302,7 @@ const dict = {
   'Building the network database': 1963,
   'No peers found. The router could not reach a reseed server, which usually means this server cannot resolve DNS. Check System > DNS Servers.': 1964,
   'The I2P router reported error status ${status}': 1965,
+  'I2PControl is disabled': 1966,
 
   // Common
   Configuration: 1800,

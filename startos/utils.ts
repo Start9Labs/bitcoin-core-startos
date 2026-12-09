@@ -179,3 +179,54 @@ export const zmqBundle = {
   zmqpubhashtx: `tcp://[::]:${zmqPortTransaction}`,
   zmqpubsequence: `tcp://[::]:${zmqPortTransaction}`,
 }
+
+const trimIniWhitespace = (s: string) =>
+  s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
+
+/** Parses INI values without unquoting or unescaping them. */
+export function parseVerbatimIni(text: string): Record<string, unknown> {
+  const conf: Record<string, unknown> = Object.create(null)
+  const sections: Record<string, Record<string, unknown>> = Object.create(null)
+  let entries = conf
+  for (const line of text.split('\n')) {
+    const entry = trimIniWhitespace(line.split('#')[0])
+    if (entry.startsWith('[') && entry.endsWith(']')) {
+      entries = sections[entry.slice(1, -1)] ??= Object.create(null)
+      continue
+    }
+    const eq = entry.indexOf('=')
+    if (eq === -1) continue
+    const key = trimIniWhitespace(entry.slice(0, eq))
+    const value = trimIniWhitespace(entry.slice(eq + 1))
+    entries[key] = Object.hasOwn(entries, key)
+      ? [entries[key], value].flat()
+      : value
+  }
+  for (const [name, section] of Object.entries(sections)) conf[name] ??= section
+  return conf
+}
+
+export const isIniSection = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === 'object' && !Array.isArray(v)
+
+/** Writes INI values verbatim, omitting values containing `#` or a line break. */
+export function stringifyVerbatimIni(
+  conf: Record<string, unknown>,
+  section?: string,
+): string {
+  let text = ''
+  for (const [key, value] of Object.entries(conf))
+    if (value !== undefined && !isIniSection(value))
+      for (const v of [value].flat().map(String))
+        if (!/[#\r\n]/.test(v)) text += `${key}=${v}\n`
+  if (section && text) text = `[${section}]\n${text}`
+  for (const [key, value] of Object.entries(conf))
+    if (isIniSection(value)) {
+      const child = stringifyVerbatimIni(
+        value,
+        section ? `${section}.${key}` : key,
+      )
+      text += text && child ? `\n${child}` : child
+    }
+  return text
+}
