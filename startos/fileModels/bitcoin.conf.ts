@@ -624,7 +624,16 @@ export const fullConfigSpec = sdk.InputSpec.of({
   }),
 })
 
-const noAutomaticPeers = '0'
+const noConnect = '1'
+const connectZero = '0'
+
+type ConnectOptions = { connect?: unknown; noconnect?: unknown }
+
+const hasNoConnect = (options?: ConnectOptions) =>
+  options?.connect === undefined && options?.noconnect === noConnect
+
+const usesConnect = (options?: ConnectOptions) =>
+  options?.connect !== undefined || hasNoConnect(options)
 
 const nonEmptyPeers = (peers?: (string | undefined)[]) =>
   peers?.filter((peer): peer is string => !!peer) ?? []
@@ -664,8 +673,6 @@ function fileToForm(
     maxuploadtarget,
     onlynet,
     v2transport,
-    connect,
-    addnode,
     maxconnections,
     blocksonly,
     rpcservertimeout,
@@ -673,7 +680,10 @@ function fileToForm(
     rpcworkqueue,
   } = input
 
-  const peers = nonEmptyPeers(connect ?? addnode)
+  const connectMode = usesConnect(input)
+  const peers = connectMode
+    ? nonEmptyPeers(input.connect).filter((peer) => peer !== connectZero)
+    : nonEmptyPeers(input.addnode)
 
   return {
     raw: input ?? {},
@@ -722,14 +732,8 @@ function fileToForm(
       : undefined,
     v2transport,
     connectpeer: {
-      selection:
-        connect !== undefined ? ('connect' as const) : ('addnode' as const),
-      value: {
-        peers:
-          connect !== undefined
-            ? peers.filter((peer) => peer !== noAutomaticPeers)
-            : peers,
-      },
+      selection: connectMode ? 'connect' : 'addnode',
+      value: { peers },
     },
     maxconnections,
     blocksonly,
@@ -739,8 +743,6 @@ function fileToForm(
   }
 }
 
-// @TODO: formToFile and fileToForm have no exhaustiveness check — if a new field
-// is added to fullConfigSpec, TypeScript won't warn that it's missing here.
 function formToFile(
   input: T.DeepPartial<typeof fullConfigSpec._TYPE>,
 ): z.infer<typeof shape> {
@@ -802,8 +804,8 @@ function formToFile(
   const addnode =
     connectpeer?.selection === 'addnode'
       ? peers
-      : connect && raw?.connect !== undefined
-        ? nonEmptyPeers([raw.addnode ?? []].flat())
+      : connect && usesConnect(raw)
+        ? nonEmptyPeers(raw?.addnode)
         : undefined
 
   return {
@@ -877,8 +879,14 @@ function formToFile(
     v2transport: v2transport ?? undefined,
     onlynet: onlynetOut.length ? onlynetOut : undefined,
     i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
-    // An empty Connect list still disables automatic peer discovery.
-    connect: connect && !connect.length ? [noAutomaticPeers] : connect,
+    connect: connect?.length ? connect : undefined,
+    // Older package revisions reject connect=0 as a peer address.
+    noconnect:
+      connect && !connect.length
+        ? noConnect
+        : hasNoConnect(raw)
+          ? undefined
+          : raw?.noconnect,
     addnode,
     maxconnections: maxconnections ?? undefined,
     blocksonly: blocksonly ?? undefined,
