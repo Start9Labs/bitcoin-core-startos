@@ -152,6 +152,24 @@ test('an unrelated merge keeps all-types block filtering with an include', async
   assert.match(text, /^blockfilterindex=1$/m)
 })
 
+test('an unrelated merge keeps wallet and block filter settings unset for an include', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(path, 'includeconf=other.conf\n')
+  await writeFile(
+    join(dir, 'other.conf'),
+    'blockfilterindex=1\npeerblockfilters=1\ndisablewallet=1\n',
+  )
+
+  await conf.merge({}, { dbcache: 512 })
+
+  const text = await readFile(path, 'utf8')
+  assert.match(text, /^includeconf=other\.conf$/m)
+  assert.doesNotMatch(text, /^(?:disablewallet|blockfilterindex)=/m)
+})
+
 test('blank text entries do not invalidate nonempty peer entries', () => {
   for (const key of ['addnode', 'connect']) {
     const input = `blocknotify=\n${key}=\n${key}=192.0.2.1:8333\n`

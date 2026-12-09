@@ -734,7 +734,7 @@ function fileToForm(
     txindex,
     coinstatsindex,
     wallet: {
-      enable: !disablewallet,
+      enable: disablewallet === undefined ? undefined : !disablewallet,
       avoidpartialspends,
       discardfee,
     },
@@ -745,7 +745,8 @@ function fileToForm(
     dbcache: dbcache ?? null,
     dbbatchsize: dbbatchsize ?? null,
     blockfilters: {
-      blockfilterindex: !!blockfilterindex,
+      blockfilterindex:
+        blockfilterindex === undefined ? undefined : !!blockfilterindex,
       peerblockfilters,
     },
     peerbloomfilters,
