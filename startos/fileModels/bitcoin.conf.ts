@@ -898,7 +898,9 @@ function formToFile(
 function fromBitcoinConf(text: string) {
   const conf: Record<string, unknown> = Object.create(null)
   const sections: Record<string, Record<string, unknown>> = Object.create(null)
-  for (const { section, key, value } of readVerbatimIni(text, (s) => s.trim())) {
+  for (const { section, key, value } of readVerbatimIni(text, (s) =>
+    s.trim(),
+  )) {
     const entries =
       section === null ? conf : (sections[section] ??= Object.create(null))
     entries[key] = Object.hasOwn(entries, key)

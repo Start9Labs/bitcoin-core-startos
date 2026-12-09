@@ -1,4 +1,7 @@
-export function* readVerbatimIni(text: string, trim: (value: string) => string) {
+export function* readVerbatimIni(
+  text: string,
+  trim: (value: string) => string,
+) {
   let section: string | null = null
   for (const line of text.split('\n')) {
     const entry = trim(line.split('#', 1)[0])
