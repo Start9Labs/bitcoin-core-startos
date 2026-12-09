@@ -44,6 +44,7 @@ const iniNumber = z
 const coreConfigBoolean = (value: string) =>
   value === '' || !!Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1])
 
+// Core uses the first scalar assignment within a config section.
 const firstConfigValue = (value: unknown) =>
   Array.isArray(value) ? value[0] : value
 
@@ -892,7 +893,7 @@ function fromBitcoinConf(text: string) {
   for (const [section, key, value] of verbatimConfEntries(text)) {
     if (section === undefined && key === 'noconnect') {
       // A negated option discards preceding Connect entries.
-      if (value === '' || Number.parseInt(value, 10)) conf.connect = []
+      if (coreConfigBoolean(value)) conf.connect = []
       else conf.connect ??= []
       continue
     }

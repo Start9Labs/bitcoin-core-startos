@@ -107,6 +107,11 @@ for (const [before, expectedPeers, selection] of [
     ['connect=192.0.2.2:8333'],
     'connect',
   ],
+  [
+    'connect=192.0.2.2:8333\nnoconnect=\u00a01\n',
+    ['connect=192.0.2.2:8333'],
+    'connect',
+  ],
   ['connect=\nconnect=192.0.2.1:8333\n', ['connect=192.0.2.1:8333'], 'connect'],
   ['addnode=\naddnode=192.0.2.1:8333\n', ['addnode=192.0.2.1:8333'], 'addnode'],
   ['addnode=\n', [], 'addnode'],
