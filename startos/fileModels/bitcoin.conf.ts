@@ -613,7 +613,7 @@ export const fullConfigSpec = sdk.InputSpec.of({
   }),
 })
 
-const noAutomaticPeers = '0'
+const emptyConnectSentinel = '0'
 
 const nonEmptyPeers = (peers?: (string | undefined)[]) =>
   peers?.filter((peer): peer is string => !!peer) ?? []
@@ -714,7 +714,7 @@ function fileToForm(
       value: {
         peers:
           connect !== undefined
-            ? peers.filter((peer) => peer !== noAutomaticPeers)
+            ? peers.filter((peer) => peer !== emptyConnectSentinel)
             : peers,
       },
     },
@@ -862,8 +862,9 @@ function formToFile(
     v2transport: v2transport ?? undefined,
     onlynet: onlynetOut.length ? onlynetOut : undefined,
     i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
-    // An empty Connect list still disables automatic peer discovery.
-    connect: connect && !connect.length ? [noAutomaticPeers] : connect,
+    connect: connect?.length ? connect : undefined,
+    // Older package revisions reject `0` as a Connect peer address.
+    noconnect: connect?.length === 0 ? true : undefined,
     addnode,
     maxconnections: maxconnections ?? undefined,
     blocksonly: blocksonly ?? undefined,
@@ -879,6 +880,12 @@ function fromBitcoinConf(text: string) {
   const conf: Record<string, unknown> = Object.create(null)
   const sections: Record<string, Record<string, unknown>> = Object.create(null)
   for (const [section, key, value] of verbatimConfEntries(text)) {
+    if (section === undefined && key === 'noconnect') {
+      // A negated option discards preceding Connect entries.
+      if (value === '' || Number.parseInt(value, 10)) conf.connect = []
+      else conf.connect ??= []
+      continue
+    }
     const entries =
       section === undefined ? conf : (sections[section] ??= Object.create(null))
     entries[key] = Object.hasOwn(entries, key)
