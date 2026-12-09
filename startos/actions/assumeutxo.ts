@@ -82,7 +82,7 @@ export const assumeutxo = sdk.Action.withInput(
       effects,
       { imageId: 'bitcoind' },
       bitcoinMounts.mountVolume({
-        volumeId: 'main',
+        volume: sdk.volumes.main,
         subpath: 'tmp',
         mountpoint: '/tmp',
         readonly: false,

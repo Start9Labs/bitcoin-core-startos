@@ -64,8 +64,54 @@ export const i2pSocksPort = 4447
 
 export const i2PSamAddress = `127.0.0.1:${i2pSamPort}`
 
+const trimConf = (text: string) => text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
+
+/** Strips `#` comments; quotes and backslashes stay literal. */
+export function* verbatimConfEntries(text: string) {
+  let section: string | undefined
+  for (const line of text.split('\n')) {
+    const entry = trimConf(line.split('#', 1)[0])
+    if (entry.startsWith('[') && entry.endsWith(']')) {
+      section = entry.slice(1, -1)
+      continue
+    }
+    const eq = entry.indexOf('=')
+    if (eq !== -1) {
+      yield [
+        section,
+        trimConf(entry.slice(0, eq)),
+        trimConf(entry.slice(eq + 1)),
+      ] as const
+    }
+  }
+}
+
+/** Omits values containing `#` or a line break. */
+export function writeVerbatimConf(
+  conf: Record<string, unknown>,
+  section?: string,
+): string {
+  const isSection = (v: unknown): v is Record<string, unknown> =>
+    !!v && typeof v === 'object' && !Array.isArray(v)
+  let text = ''
+  for (const [key, value] of Object.entries(conf))
+    if (value !== undefined && !isSection(value))
+      for (const v of [value].flat().map(String))
+        if (!/[#\r\n]/.test(v)) text += `${key}=${v}\n`
+  if (section && text) text = `[${section}]\n${text}`
+  for (const [key, value] of Object.entries(conf))
+    if (isSection(value)) {
+      const child = writeVerbatimConf(
+        value,
+        section ? `${section}.${key}` : key,
+      )
+      text += text && child ? `\n${child}` : child
+    }
+  return text
+}
+
 export const bitcoinMounts = sdk.Mounts.of().mountVolume({
-  volumeId: 'main',
+  volume: sdk.volumes.main,
   subpath: null,
   mountpoint: rootDir,
   readonly: false,
