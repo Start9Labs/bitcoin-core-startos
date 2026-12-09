@@ -704,7 +704,7 @@ function fileToForm(
     txindex,
     coinstatsindex,
     wallet: {
-      enable: disablewallet === undefined ? undefined : !disablewallet,
+      enable: disablewallet === undefined ? null : !disablewallet,
       avoidpartialspends,
       discardfee,
     },
