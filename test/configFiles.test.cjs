@@ -53,19 +53,21 @@ for (const setting of ['connect=', 'connect=0', 'noconnect=1', 'noconnect=']) {
   })
 }
 
-test('a blank boolean enables the setting in bitcoin.conf', () => {
+test('the first boolean is used and a blank value enables it', () => {
   const parsed = bitcoinConfFile.validate(
-    bitcoinConfFile.readData('persistmempool=\n'),
+    bitcoinConfFile.readData('persistmempool=\npersistmempool=0\n'),
   )
   assert.equal(parsed.persistmempool, true)
   assert.match(bitcoinConfFile.writeData(parsed), /^persistmempool=1$/m)
 })
 
 test('Core’s all-types spellings keep the basic block filter index enabled', () => {
-  for (const value of ['', '1']) {
-    const parsed = bitcoinConfFile.validate(
-      bitcoinConfFile.readData(`blockfilterindex=${value}\n`),
-    )
+  for (const text of [
+    'blockfilterindex=\n',
+    'blockfilterindex=1\n',
+    'blockfilterindex=1\nblockfilterindex=basic\n',
+  ]) {
+    const parsed = bitcoinConfFile.validate(bitcoinConfFile.readData(text))
     assert.equal(parsed.blockfilters.blockfilterindex, true)
     assert.match(bitcoinConfFile.writeData(parsed), /^blockfilterindex=basic$/m)
   }
@@ -113,6 +115,7 @@ for (const [before, peerLines, selection] of [
     ['connect=192.0.2.2:8333', 'noconnect=0'],
     'connect',
   ],
+  ['noconnect=0\n', ['noconnect=0'], 'connect'],
   [
     'connect=192.0.2.2:8333\naddnode=192.0.2.1:8333\n',
     ['addnode=192.0.2.1:8333', 'connect=192.0.2.2:8333'],
@@ -166,23 +169,24 @@ test('switching from Add Node to Connect drops the old Add Node list', async (t)
   ])
 })
 
-test('choosing an empty Connect list writes a flag older revisions can keep', async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
-  const path = join(dir, 'bitcoin.conf')
-  const conf = bitcoinConfFile.withPath(path)
-  await writeFile(path, 'connect=192.0.2.1:8333\n')
+for (const suffix of ['', 'noconnect=0\n']) {
+  test(`clearing Connect peers writes the rollback-safe flag (${JSON.stringify(suffix)})`, async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    const path = join(dir, 'bitcoin.conf')
+    const conf = bitcoinConfFile.withPath(path)
+    await writeFile(path, `connect=192.0.2.1:8333\n${suffix}`)
 
-  await conf.merge(
-    {},
-    {
-      connectpeer: { selection: 'connect', value: { peers: [] } },
-    },
-  )
-  const text = await readFile(path, 'utf8')
-  assert.match(text, /^noconnect=1$/m)
-  assert.doesNotMatch(text, /^connect=/m)
-})
+    await conf.merge(
+      {},
+      {
+        connectpeer: { selection: 'connect', value: { peers: [] } },
+      },
+    )
+    const text = await readFile(path, 'utf8')
+    assert.deepEqual(text.match(/^(?:no)?connect=.*$/gm), ['noconnect=1'])
+  })
+}
 
 test('I2PControl sees literal quotes written around a password containing =', () => {
   const config = i2pdConfFile.validate({

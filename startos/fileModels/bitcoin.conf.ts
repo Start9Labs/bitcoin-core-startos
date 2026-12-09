@@ -1,6 +1,7 @@
 import { FileHelper, T, utils, z } from '@start9labs/start-sdk'
 import { statfs } from 'fs/promises'
 import { totalmem } from 'os'
+import { isDeepStrictEqual } from 'util'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
@@ -40,12 +41,18 @@ const iniNumber = z
 const coreConfigBoolean = (value: string) =>
   value === '' || !!Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1])
 
+const firstConfigValue = (value: unknown) =>
+  Array.isArray(value) ? value[0] : value
+
 const iniBoolean = z
-  .union([
-    z.string().transform(coreConfigBoolean),
-    z.number().transform((n) => !!n),
-    z.boolean(),
-  ])
+  .preprocess(
+    firstConfigValue,
+    z.union([
+      z.string().transform(coreConfigBoolean),
+      z.number().transform((n) => !!n),
+      z.boolean(),
+    ]),
+  )
   .optional()
   .catch(undefined)
 
@@ -164,7 +171,18 @@ export const shape = z.looseObject({
   coinstatsindex: iniBoolean,
   txindex: iniBoolean,
   peerbloomfilters: iniBoolean,
-  blockfilterindex: z.union([z.literal('basic'), iniBoolean]),
+  blockfilterindex: z
+    .preprocess(
+      firstConfigValue,
+      z.union([
+        z.literal('basic'),
+        z.enum(['', '1', '0']).transform((value) => value !== '0'),
+        z.literal([0, 1]).transform(Boolean),
+        z.boolean(),
+      ]),
+    )
+    .optional()
+    .catch(undefined),
   peerblockfilters: iniBoolean,
   natpmp: iniBoolean,
   // Must-be-absent: this build logs "Ignoring unknown configuration value" for it on every start.
@@ -649,6 +667,9 @@ const connectZero = '0'
 const nonEmptyPeers = (peers?: (string | undefined)[]) =>
   peers?.filter((peer): peer is string => !!peer) ?? []
 
+const connectTargets = (peers?: (string | undefined)[]) =>
+  nonEmptyPeers(peers).filter((peer) => peer !== connectZero)
+
 function fileToForm(
   input: z.infer<typeof shape>,
 ): T.DeepPartial<typeof fullConfigSpec._TYPE> {
@@ -695,7 +716,7 @@ function fileToForm(
 
   const connectMode = input.connect !== undefined
   const peers = connectMode
-    ? nonEmptyPeers(input.connect).filter((peer) => peer !== connectZero)
+    ? connectTargets(input.connect)
     : nonEmptyPeers(input.addnode)
 
   return {
@@ -817,6 +838,9 @@ function formToFile(
   const onlynetOut = dropI2p ? withoutI2p : [...selected, ...unlisted]
   const peers = nonEmptyPeers(connectpeer?.value?.peers)
   const connect = connectpeer?.selection === 'connect' ? peers : undefined
+  const keepsDoubleNegative =
+    raw?.noconnect === '0' &&
+    isDeepStrictEqual(connect, connectTargets(raw.connect))
   // Hand-written addnode entries stay beside a Connect list the file already had.
   const addnode =
     connectpeer?.selection === 'addnode'
@@ -900,9 +924,11 @@ function formToFile(
     i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
     connect: connect?.length ? connect : undefined,
     // Older package revisions cannot read connect=0.
-    noconnect: connect
-      ? (raw?.noconnect ?? (connect.length ? undefined : '1'))
-      : undefined,
+    noconnect: keepsDoubleNegative
+      ? '0'
+      : connect?.length === 0
+        ? '1'
+        : undefined,
     addnode,
     maxconnections: maxconnections ?? undefined,
     blocksonly: blocksonly ?? undefined,
@@ -920,7 +946,6 @@ function fromBitcoinConf(text: string) {
   const conf: Record<string, unknown> = {}
   const sections: Record<string, Record<string, unknown>> = {}
   let entries = conf
-  let connect: { peers: string[]; doubleNegative?: '0' } | undefined
   for (const line of text.split('\n')) {
     const entry = line.split('#')[0].trim()
     if (entry.startsWith('[') && entry.endsWith(']')) {
@@ -931,12 +956,16 @@ function fromBitcoinConf(text: string) {
     if (eq === -1) continue
     const key = entry.slice(0, eq).trim()
     const value = entry.slice(eq + 1).trim()
-    if (entries === conf && (key === 'connect' || key === 'noconnect')) {
-      connect ??= { peers: [] }
-      if (key === 'connect') connect.peers.push(value)
-      // Core discards targets before the last negation.
-      else if (coreConfigBoolean(value)) connect = { peers: [] }
-      else connect.doubleNegative = '0'
+    if (entries === conf && key === 'noconnect') {
+      if (coreConfigBoolean(value)) {
+        // Core discards targets before the last negation.
+        conf.connect = []
+        delete conf.noconnect
+      } else {
+        // Core treats double negation as target "1".
+        conf.connect ??= []
+        conf.noconnect = '0'
+      }
       continue
     }
     entries[key] = Object.hasOwn(entries, key)
@@ -944,11 +973,7 @@ function fromBitcoinConf(text: string) {
       : value
   }
   for (const [name, section] of Object.entries(sections)) conf[name] ??= section
-  return {
-    ...conf,
-    connect: connect?.peers,
-    noconnect: connect?.doubleNegative,
-  }
+  return conf
 }
 
 export function toBitcoinConf(
