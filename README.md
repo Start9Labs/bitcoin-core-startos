@@ -78,7 +78,7 @@ Three models, and ownership is decided per key rather than per file: some keys a
 | ----------------------------- | ------ | ------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `/root/.bitcoin/bitcoin.conf` | INI    | Yes — `FileHelper.string` | Install, every init, the four config actions, the RPC-user actions, `watchHosts`, and the `synced-true` oneshot |
 | `/root/.bitcoin/store.json`   | JSON   | Yes — `FileHelper.json`   | Install, every init, `main`, and several actions                                                                |
-| `/home/i2pd/data/i2pd.conf`   | INI    | Yes — `FileHelper.raw`    | Init, plus one version migration (the one-time bandwidth raise)                                                  |
+| `/home/i2pd/data/i2pd.conf`   | INI    | Yes — `FileHelper.raw`    | Init, plus one version migration (the one-time bandwidth raise)                                                 |
 
 **A key the package does not model is left alone.** Both INI models parse loosely, so a setting you add by hand that the schema does not declare rides through every rewrite untouched. Everything below concerns the keys the package _does_ declare.
 
@@ -111,6 +111,12 @@ Three values are coerced rather than enforced: a `prune` target between 1 and th
 **Values are written verbatim.** bitcoind takes everything after the first `=` as the value, quotes and backslashes included, up to the end of the line or a `#`. The package quotes and escapes nothing, so a Block Notify command reaches the shell exactly as entered, and Block Notify and the peer lists refuse `#` and line breaks.
 
 **An empty Connect list disables automatic outbound connections.** File writes use `noconnect=1`, which also works when rolling back to an earlier package. A blank `connect=` and the legacy `connect=0` are both read as empty Connect lists. An empty Add Node list does not restrict automatic connections. Hand-written `addnode=` lines stay beside an existing Connect configuration, even when its Connect list is empty.
+
+In the default section, a negating `noconnect` discards earlier `connect` targets, not later ones. Core treats `noconnect=0` as a target, not a negation. The file model preserves that hidden target while the visible Connect list is unchanged.
+
+Modeled booleans and `blockfilterindex` in this file’s default section use Core’s first effective value after the last negation. An unrelated save keeps a final negation so a later `includeconf` value can still apply. Pruning writes an explicit `txindex=0` instead.
+
+An unrelated save preserves the block filter index’s all-types or named-filter mode. It leaves `blockfilterindex` and `disablewallet` unset when absent from the main file, so an included assignment can still apply.
 
 ### i2pd.conf
 
@@ -255,7 +261,7 @@ Nine checks at most, and three of them can never report a failure: they describe
 | `background-validation` | Background Validation | `getchainstates`, plus `getblockheader` for the snapshot's base while one is unvalidated, on the same schedule | —           | always                                     |
 | `index-sync`            | Index Sync            | `getindexinfo`, plus `getblockchaininfo` only while an index is behind, on the same schedule                   | —           | always                                     |
 | `peers`                 | Peers                 | `getnetworkinfo`, on the same schedule                                                                         | 5 minutes   | always                                     |
-| `i2pd`                  | I2P                   | Authenticated I2PControl `RouterInfo` on loopback                                                             | 5 minutes   | while I2P is enabled                       |
+| `i2pd`                  | I2P                   | Authenticated I2PControl `RouterInfo` on loopback                                                              | 5 minutes   | while I2P is enabled                       |
 | `i2p`                   | I2P                   | nothing — a `disabled` placeholder in place of the daemon check                                                | —           | while I2P is off, or excluded by `onlynet` |
 | `tor`                   | Tor                   | Tor's installed and running state, and whether an onion address is published                                   | —           | always                                     |
 | `clearnet`              | Clearnet              | Whether a non-onion address is published                                                                       | —           | always                                     |
