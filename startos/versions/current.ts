@@ -4,7 +4,7 @@ import { sdk } from '../sdk'
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '32.1:8',
+  version: '32.1:9',
   releaseNotes: {
     en_US:
       'Stopping Bitcoin no longer waits for a running health check. An empty Connect list in Peer Settings turns off automatic outbound connections. The built-in I2P router now uses i2pd 3.0.',
@@ -23,6 +23,7 @@ export const current = VersionInfo.of({
     down: async ({ effects }) => clearOnionTarget(sdk, effects, onionBinding),
     // Any line's install that has run its own copies of every migration updates here directly.
     other: {
+      '=32.1:8': { up: async () => {} },
       '=32.1:7': { up: async () => {} },
       '=32.1:6': { up: async () => {} },
       '=32.1:5': { up: async () => {} },

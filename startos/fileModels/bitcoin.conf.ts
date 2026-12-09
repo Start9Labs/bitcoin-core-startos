@@ -37,9 +37,12 @@ const iniNumber = z
   .optional()
   .catch(undefined)
 
+const coreConfigBoolean = (value: string) =>
+  value === '' || !!Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1])
+
 const iniBoolean = z
   .union([
-    z.string().transform((s) => !!Number(s)),
+    z.string().transform(coreConfigBoolean),
     z.number().transform((n) => !!n),
     z.boolean(),
   ])
@@ -112,6 +115,7 @@ export const shape = z.looseObject({
   v2transport: iniBoolean,
   privatebroadcast: iniBoolean,
   connect: iniStringArray,
+  noconnect: z.enum(['0', '1']).optional().catch(undefined),
   addnode: iniStringArray,
   maxconnections: z
     .union([
@@ -160,17 +164,7 @@ export const shape = z.looseObject({
   coinstatsindex: iniBoolean,
   txindex: iniBoolean,
   peerbloomfilters: iniBoolean,
-  blockfilterindex: z
-    .union([
-      z.literal('basic'),
-      z.union([
-        z.string().transform((s) => !!Number(s)),
-        z.number().transform((n) => !!n),
-        z.boolean(),
-      ]),
-    ])
-    .optional()
-    .catch(undefined),
+  blockfilterindex: z.union([z.literal('basic'), iniBoolean]),
   peerblockfilters: iniBoolean,
   natpmp: iniBoolean,
   // Must-be-absent: this build logs "Ignoring unknown configuration value" for it on every start.
@@ -650,16 +644,7 @@ export const fullConfigSpec = sdk.InputSpec.of({
   }),
 })
 
-const noConnect = '1'
 const connectZero = '0'
-
-type ConnectOptions = { connect?: unknown; noconnect?: unknown }
-
-const hasNoConnect = (options?: ConnectOptions) =>
-  options?.connect === undefined && options?.noconnect === noConnect
-
-const usesConnect = (options?: ConnectOptions) =>
-  options?.connect !== undefined || hasNoConnect(options)
 
 const nonEmptyPeers = (peers?: (string | undefined)[]) =>
   peers?.filter((peer): peer is string => !!peer) ?? []
@@ -708,7 +693,7 @@ function fileToForm(
     rpcmaxconnections,
   } = input
 
-  const connectMode = usesConnect(input)
+  const connectMode = input.connect !== undefined
   const peers = connectMode
     ? nonEmptyPeers(input.connect).filter((peer) => peer !== connectZero)
     : nonEmptyPeers(input.addnode)
@@ -744,7 +729,7 @@ function fileToForm(
     dbcache: dbcache ?? null,
     dbbatchsize: dbbatchsize ?? null,
     blockfilters: {
-      blockfilterindex: blockfilterindex === 'basic',
+      blockfilterindex: !!blockfilterindex,
       peerblockfilters,
     },
     peerbloomfilters,
@@ -836,8 +821,8 @@ function formToFile(
   const addnode =
     connectpeer?.selection === 'addnode'
       ? peers
-      : connect && usesConnect(raw)
-        ? nonEmptyPeers(raw?.addnode)
+      : connect && raw?.connect !== undefined
+        ? nonEmptyPeers(raw.addnode)
         : undefined
 
   return {
@@ -915,12 +900,9 @@ function formToFile(
     i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
     connect: connect?.length ? connect : undefined,
     // Older package revisions cannot read connect=0.
-    noconnect:
-      connect && !connect.length
-        ? noConnect
-        : hasNoConnect(raw)
-          ? undefined
-          : raw?.noconnect,
+    noconnect: connect
+      ? (raw?.noconnect ?? (connect.length ? undefined : '1'))
+      : undefined,
     addnode,
     maxconnections: maxconnections ?? undefined,
     blocksonly: blocksonly ?? undefined,
@@ -938,6 +920,7 @@ function fromBitcoinConf(text: string) {
   const conf: Record<string, unknown> = {}
   const sections: Record<string, Record<string, unknown>> = {}
   let entries = conf
+  let connect: { peers: string[]; doubleNegative?: '0' } | undefined
   for (const line of text.split('\n')) {
     const entry = line.split('#')[0].trim()
     if (entry.startsWith('[') && entry.endsWith(']')) {
@@ -948,12 +931,24 @@ function fromBitcoinConf(text: string) {
     if (eq === -1) continue
     const key = entry.slice(0, eq).trim()
     const value = entry.slice(eq + 1).trim()
+    if (entries === conf && (key === 'connect' || key === 'noconnect')) {
+      connect ??= { peers: [] }
+      if (key === 'connect') connect.peers.push(value)
+      // Core discards targets before the last negation.
+      else if (coreConfigBoolean(value)) connect = { peers: [] }
+      else connect.doubleNegative = '0'
+      continue
+    }
     entries[key] = Object.hasOwn(entries, key)
       ? [entries[key], value].flat()
       : value
   }
   for (const [name, section] of Object.entries(sections)) conf[name] ??= section
-  return conf
+  return {
+    ...conf,
+    connect: connect?.peers,
+    noconnect: connect?.doubleNegative,
+  }
 }
 
 export function toBitcoinConf(
