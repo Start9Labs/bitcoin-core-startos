@@ -55,12 +55,24 @@ for (const setting of ['connect=', 'connect=0', 'noconnect=1', 'noconnect=']) {
   })
 }
 
-test('a blank boolean enables the setting in bitcoin.conf', () => {
+test('the first boolean is used and a blank value enables it', () => {
   const parsed = bitcoinConfFile.validate(
-    bitcoinConfFile.readData('persistmempool=\n'),
+    bitcoinConfFile.readData('persistmempool=\npersistmempool=0\n'),
   )
   assert.equal(parsed.persistmempool, true)
   assert.match(bitcoinConfFile.writeData(parsed), /^persistmempool=1$/m)
+})
+
+test('Core’s all-types spellings keep the basic block filter index enabled', () => {
+  for (const text of [
+    'blockfilterindex=\n',
+    'blockfilterindex=1\n',
+    'blockfilterindex=1\nblockfilterindex=basic\n',
+  ]) {
+    const parsed = bitcoinConfFile.validate(bitcoinConfFile.readData(text))
+    assert.equal(parsed.blockfilters.blockfilterindex, true)
+    assert.match(bitcoinConfFile.writeData(parsed), /^blockfilterindex=basic$/m)
+  }
 })
 
 test('blank text entries do not invalidate nonempty peer entries', () => {
@@ -155,6 +167,21 @@ test('switching from Add Node to Connect drops the old Add Node list', async (t)
   )
   assert.match(await readFile(path, 'utf8'), /^noconnect=1$/m)
   assert.equal(expectsOutboundPeers(await conf.read().once()), false)
+})
+
+test('clearing Connect peers over noconnect=0 writes the rollback-safe flag', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(path, 'connect=192.0.2.1:8333\nnoconnect=0\n')
+
+  await conf.merge(
+    {},
+    { connectpeer: { selection: 'connect', value: { peers: [] } } },
+  )
+  const text = await readFile(path, 'utf8')
+  assert.deepEqual(text.match(/^(?:no)?connect=.*$/gm), ['noconnect=1'])
 })
 
 for (const [input, password = input] of [

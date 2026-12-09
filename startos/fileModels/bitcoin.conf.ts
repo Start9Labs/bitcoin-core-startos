@@ -1,6 +1,7 @@
 import { FileHelper, T, utils, z } from '@start9labs/start-sdk'
 import { statfs } from 'fs/promises'
 import { totalmem } from 'os'
+import { isDeepStrictEqual } from 'util'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
@@ -42,12 +43,18 @@ const iniNumber = z
 const coreConfigBoolean = (value: string) =>
   value === '' || !!Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1])
 
+const firstConfigValue = (value: unknown) =>
+  Array.isArray(value) ? value[0] : value
+
 const iniBoolean = z
-  .union([
-    z.string().transform(coreConfigBoolean),
-    z.number().transform((n) => !!n),
-    z.boolean(),
-  ])
+  .preprocess(
+    firstConfigValue,
+    z.union([
+      z.string().transform(coreConfigBoolean),
+      z.number().transform((n) => !!n),
+      z.boolean(),
+    ]),
+  )
   .optional()
   .catch(undefined)
 
@@ -162,7 +169,18 @@ export const shape = z.looseObject({
   coinstatsindex: iniBoolean,
   txindex: iniBoolean,
   peerbloomfilters: iniBoolean,
-  blockfilterindex: z.union([z.literal('basic'), iniBoolean]),
+  blockfilterindex: z
+    .preprocess(
+      firstConfigValue,
+      z.union([
+        z.literal('basic'),
+        z.enum(['', '1', '0']).transform((value) => value !== '0'),
+        z.literal([0, 1]).transform(Boolean),
+        z.boolean(),
+      ]),
+    )
+    .optional()
+    .catch(undefined),
   peerblockfilters: iniBoolean,
   natpmp: iniBoolean,
   // Must-be-absent: this build logs "Ignoring unknown configuration value" for it on every start.
@@ -636,6 +654,9 @@ const legacyEmptyConnect = '0'
 const nonEmptyPeers = (peers?: (string | undefined)[]) =>
   peers?.filter((peer): peer is string => !!peer) ?? []
 
+const connectTargets = (peers?: (string | undefined)[]) =>
+  nonEmptyPeers(peers).filter((peer) => peer !== legacyEmptyConnect)
+
 // Hand-written addnode entries stay beside an existing Connect list.
 const extraConnectPeers = (raw: BitcoinConf['raw']) =>
   raw?.connect === undefined ? [] : nonEmptyPeers(raw.addnode)
@@ -722,7 +743,7 @@ function fileToForm(input: z.infer<typeof shape>): BitcoinConf {
     dbcache: dbcache ?? null,
     dbbatchsize: dbbatchsize ?? null,
     blockfilters: {
-      blockfilterindex: blockfilterindex === 'basic',
+      blockfilterindex: !!blockfilterindex,
       peerblockfilters,
     },
     peerbloomfilters,
@@ -742,10 +763,7 @@ function fileToForm(input: z.infer<typeof shape>): BitcoinConf {
       selection:
         connect !== undefined ? ('connect' as const) : ('addnode' as const),
       value: {
-        peers:
-          connect !== undefined
-            ? peers.filter((peer) => peer !== legacyEmptyConnect)
-            : peers,
+        peers: connect !== undefined ? connectTargets(connect) : peers,
       },
     },
     maxconnections,
@@ -814,6 +832,9 @@ function formToFile(input: BitcoinConf): z.infer<typeof shape> {
   const onlynetOut = dropI2p ? withoutI2p : [...selected, ...unlisted]
   const peers = nonEmptyPeers(connectpeer?.value?.peers)
   const connect = connectpeer?.selection === 'connect' ? peers : undefined
+  const keepsDoubleNegative =
+    raw?.noconnect === '0' &&
+    isDeepStrictEqual(connect, connectTargets(raw.connect))
   const addnode =
     connectpeer?.selection === 'addnode'
       ? peers
@@ -894,9 +915,11 @@ function formToFile(input: BitcoinConf): z.infer<typeof shape> {
     i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
     connect: connect?.length ? connect : undefined,
     // Earlier package revisions reject `connect=0` as an invalid peer.
-    noconnect: connect
-      ? (raw?.noconnect ?? (connect.length ? undefined : '1'))
-      : undefined,
+    noconnect: keepsDoubleNegative
+      ? '0'
+      : connect?.length === 0
+        ? '1'
+        : undefined,
     addnode,
     maxconnections: maxconnections ?? undefined,
     blocksonly: blocksonly ?? undefined,
