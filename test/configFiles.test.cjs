@@ -116,11 +116,11 @@ for (const [before, peerLines, selection] of [
     'connect',
   ],
   ['noconnect=0\n', ['noconnect=0'], 'connect'],
-  [
-    'connect=192.0.2.2:8333\nnoconnect=\u00a01\n',
+  ...['\u00a01', '\v', '\f'].map((value) => [
+    `connect=192.0.2.2:8333\nnoconnect=${value}\n`,
     ['connect=192.0.2.2:8333', 'noconnect=0'],
     'connect',
-  ],
+  ]),
   [
     'connect=192.0.2.2:8333\naddnode=192.0.2.1:8333\n',
     ['addnode=192.0.2.1:8333', 'connect=192.0.2.2:8333'],
