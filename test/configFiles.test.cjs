@@ -135,16 +135,21 @@ test('choosing an empty Connect list writes a flag older revisions can keep', as
   const conf = bitcoinConfFile.withPath(path)
   await writeFile(path, 'connect=192.0.2.1:8333\n')
 
-  await conf.merge({}, {
-    connectpeer: { selection: 'connect', value: { peers: [] } },
-  })
+  await conf.merge(
+    {},
+    {
+      connectpeer: { selection: 'connect', value: { peers: [] } },
+    },
+  )
   const text = await readFile(path, 'utf8')
   assert.match(text, /^noconnect=1$/m)
   assert.doesNotMatch(text, /^connect=/m)
 })
 
 test('I2PControl sees literal quotes written around a password containing =', () => {
-  const config = i2pdConfFile.validate({ i2pcontrol: { password: 'test=value' } })
+  const config = i2pdConfFile.validate({
+    i2pcontrol: { password: 'test=value' },
+  })
   const text = i2pdConfFile.writeData(config)
   assert.equal(readI2pControlPassword(text), '"test=value"')
 })
