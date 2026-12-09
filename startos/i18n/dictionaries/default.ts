@@ -30,6 +30,7 @@ const dict = {
   'Background Validation': 26,
   'Every block is validated': 27,
   'Validating historical blocks: ${percentage}%': 28,
+  'No outbound peers configured (inbound: ${inbound})': 29,
 
   // interfaces.ts
   RPC: 100,
@@ -308,7 +309,8 @@ const dict = {
   'Starting the I2P router': 1962,
   'Building the network database': 1963,
   'No peers found. The router could not reach a reseed server, which usually means this server cannot resolve DNS. Check System > DNS Servers.': 1964,
-  'The I2P router reported error status ${status}': 1965,
+  'The I2P router reported error ${code}': 1965,
+  'I2PControl is disabled': 1966,
 
   // Common
   Configuration: 1800,

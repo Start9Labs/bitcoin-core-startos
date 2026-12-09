@@ -2,7 +2,10 @@ import { healthFns, TOML, utils } from '@start9labs/start-sdk'
 import { access, readFile, rename, rm, writeFile } from 'fs/promises'
 import { request } from 'node:https'
 import { socksHostId, socksPort } from 'tor-startos/startos/utils'
-import { bitcoinConfFile } from './fileModels/bitcoin.conf'
+import {
+  bitcoinConfFile,
+  expectsOutboundPeers,
+} from './fileModels/bitcoin.conf'
 import { i2pdConfFile } from './fileModels/i2pd.conf'
 import { storeJson } from './fileModels/store.json'
 import { i18n } from './i18n'
@@ -15,7 +18,6 @@ import {
   GetBlockchainInfo,
   GetChainstates,
   GetNetworkInfo,
-  i2pControlPort,
   ipcSocketPath,
   peerPortOnion,
   peerPortOnionLoopback,
@@ -30,23 +32,26 @@ import {
 
 const ipcSocketFile = `${rootDir}/ipc/bitcoin-core.sock`
 
-// JSON-RPC helper for i2pd's I2PControl API (uses self-signed cert)
-const i2pControlRpc = (
+type I2pControlEndpoint = { address: '127.0.0.1'; port: number }
+
+const i2pControlRpc = <T>(
+  endpoint: I2pControlEndpoint,
   signal: AbortSignal,
   method: string,
   params: Record<string, unknown>,
 ) =>
-  new Promise<any>((resolve, reject) => {
+  new Promise<{ result?: T; error?: { code: number } }>((resolve, reject) => {
     const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
     const req = request(
       {
-        hostname: '127.0.0.1',
-        port: i2pControlPort,
+        hostname: endpoint.address,
+        port: endpoint.port,
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Content-Length': Buffer.byteLength(body),
         },
+        // I2PControl serves a self-signed certificate on loopback.
         rejectUnauthorized: false,
         signal,
       },
@@ -67,32 +72,48 @@ const i2pControlRpc = (
     req.end(body)
   })
 
-// i2pd 3.0 refuses every I2PControl method but `Authenticate` without a
-// token, and a token expires after an hour.
-let i2pControlToken: string | undefined
 const invalidTokenCode = -32602
 
-const i2pControlRouterInfo = async (
-  signal: AbortSignal,
-  password: string | undefined,
+const i2pInfoFields = {
+  'i2p.router.net.error': null,
+  'i2p.router.net.error.v6': null,
+  'i2p.router.netdb.knownpeers': null,
+  'i2p.router.netdb.activepeers': null,
+}
+type I2pRouterInfo = Partial<Record<keyof typeof i2pInfoFields, number>>
+
+// i2pd RouterError codes for clock skew, offline, and exhausted descriptors.
+const i2pRouterFailures = new Set([1, 2, 5])
+
+// I2PControl tokens expire after an hour or when the router restarts.
+const i2pControlRouterInfo = (
+  control: I2pControlEndpoint & { password: string },
 ) => {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    if (!i2pControlToken) {
-      const auth = await i2pControlRpc(signal, 'Authenticate', {
-        API: 1,
-        Password: password ?? 'itoopie',
-      })
-      i2pControlToken = auth?.result?.Token
-      if (!i2pControlToken) return auth
+  let token: string | undefined
+
+  return async (signal: AbortSignal) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (!token) {
+        const auth = await i2pControlRpc<{ Token: string }>(
+          control,
+          signal,
+          'Authenticate',
+          { API: 1, Password: control.password },
+        )
+        signal.throwIfAborted()
+        token = auth?.result?.Token
+        if (!token) return
+      }
+      const info = await i2pControlRpc<I2pRouterInfo>(
+        control,
+        signal,
+        'RouterInfo',
+        { ...i2pInfoFields, Token: token },
+      )
+      signal.throwIfAborted()
+      if (info?.error?.code !== invalidTokenCode) return info?.result
+      token = undefined
     }
-    const info = await i2pControlRpc(signal, 'RouterInfo', {
-      'i2p.router.net.status': null,
-      'i2p.router.netdb.knownpeers': null,
-      'i2p.router.netdb.activepeers': null,
-      Token: i2pControlToken,
-    })
-    if (info?.error?.code !== invalidTokenCode) return info
-    i2pControlToken = undefined
   }
 }
 
@@ -150,6 +171,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
   const { reindexBlockchain, reindexChainstate, enableIpc } = store
 
+  // Tor address representation changes do not restart Bitcoin.
   const torSocksPort = await utils.Watchable.combine(
     effects,
     [
@@ -605,13 +627,23 @@ export const main = sdk.setupMain(async ({ effects }) => {
               message: i18n('Peer-to-peer networking is turned off'),
             }
 
-          if (!connections_out)
+          if (!connections_out) {
+            if (!expectsOutboundPeers(bitcoinConf)) {
+              return {
+                result: 'disabled' as const,
+                message: i18n(
+                  'No outbound peers configured (inbound: ${inbound})',
+                  { inbound: connections_in },
+                ),
+              }
+            }
             return {
               result: 'failure' as const,
               message: i18n('No outbound peers (inbound: ${inbound})', {
                 inbound: connections_in,
               }),
             }
+          }
 
           return {
             result: 'success' as const,
@@ -628,6 +660,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .addDaemon('i2pd', async () => {
       if (!i2pdSub) return null
       if (!i2pdConf) throw new Error('No i2pd.conf')
+      const control = i2pdConf.i2pcontrol
+      const getRouterInfo = i2pControlRouterInfo(control)
+      const starting = {
+        result: 'starting' as const,
+        message: i18n('Starting the I2P router'),
+      }
 
       // Entrypoint runs `ln -s` for certificates, which fails on restarts
       // when the symlink persists on the volume
@@ -664,37 +702,41 @@ export const main = sdk.setupMain(async ({ effects }) => {
         },
         ready: {
           display: 'I2P',
-          // A router that can never bootstrap used to be indistinguishable
-          // from one still starting: every branch below returned a bare
-          // `starting` with no message, forever. Past the grace period the
-          // states that will not resolve on their own now report `failure`
-          // and say what is wrong.
           gracePeriod: 5 * 60 * 1000,
           fn: async (signal) => {
+            if (!control.enabled) {
+              return {
+                result: 'disabled' as const,
+                message: i18n('I2PControl is disabled'),
+              }
+            }
             try {
-              const info = await i2pControlRouterInfo(
-                signal,
-                i2pdConf?.i2pcontrol.password,
+              const info = await getRouterInfo(signal)
+              const knownPeers = info?.['i2p.router.netdb.knownpeers']
+              const activePeers = info?.['i2p.router.netdb.activepeers']
+              const error = [
+                info?.['i2p.router.net.error'],
+                info?.['i2p.router.net.error.v6'],
+              ].find(
+                (code) => code !== undefined && i2pRouterFailures.has(code),
               )
-              const netStatus = info?.result?.['i2p.router.net.status']
-              const knownPeers = info?.result?.['i2p.router.netdb.knownpeers']
-              const activePeers = info?.result?.['i2p.router.netdb.activepeers']
 
-              // A reply without a usable `result` (e.g. a JSON-RPC error
-              // object) used to slip through every guard below — undefined
-              // compares false against numbers — and report success. Fail
-              // toward `starting` instead.
-              if (info?.result == null || netStatus == null) {
+              if (error !== undefined) {
                 return {
-                  result: 'starting' as const,
-                  message: i18n('Starting the I2P router'),
+                  result: 'failure' as const,
+                  message: i18n('The I2P router reported error ${code}', {
+                    code: String(error),
+                  }),
                 }
               }
 
-              // An empty netDb means reseed never landed — the router has
-              // nothing to connect to and will not recover on its own. It
-              // reseeds over HTTPS by hostname, so the usual cause is that
-              // the server cannot resolve names at all.
+              if (
+                typeof knownPeers !== 'number' ||
+                typeof activePeers !== 'number'
+              ) {
+                return starting
+              }
+
               if (knownPeers <= 1) {
                 return {
                   result: 'failure' as const,
@@ -704,21 +746,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
                 }
               }
 
-              // net.status 0-7 are operational (OK, testing, firewalled, hidden, warnings)
-              // net.status 8+ are errors (I2CP, clock skew, no peers, etc.)
-              if (netStatus >= 8) {
-                return {
-                  result: 'failure' as const,
-                  message: i18n(
-                    'The I2P router reported error status ${status}',
-                    {
-                      status: String(netStatus),
-                    },
-                  ),
-                }
-              }
-
-              // Reseeded, but no tunnels yet — this one does resolve itself.
               if (activePeers === 0) {
                 return {
                   result: 'starting' as const,
@@ -734,10 +761,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                     : i18n('Outbound connections only'),
               }
             } catch {
-              return {
-                result: 'starting' as const,
-                message: i18n('Starting the I2P router'),
-              }
+              return starting
             }
           },
         },

@@ -19,7 +19,11 @@ require.extensions['.ts'] = (module, filename) => {
   )
 }
 
-const { bitcoinConfFile } = require('../startos/fileModels/bitcoin.conf.ts')
+const {
+  bitcoinConfFile,
+  expectsOutboundPeers,
+} = require('../startos/fileModels/bitcoin.conf.ts')
+const { i2pdConfFile } = require('../startos/fileModels/i2pd.conf.ts')
 
 for (const setting of ['connect=', 'connect=0']) {
   test(`${setting} disables automatic peers across unrelated writes`, async (t) => {
@@ -29,9 +33,10 @@ for (const setting of ['connect=', 'connect=0']) {
     const conf = bitcoinConfFile.withPath(path)
     await writeFile(path, `${setting}\n`)
 
-    const { connectpeer } = await conf.read().once()
-    assert.equal(connectpeer.selection, 'connect')
-    assert.deepEqual(connectpeer.value.peers, [])
+    const parsed = await conf.read().once()
+    assert.equal(parsed.connectpeer.selection, 'connect')
+    assert.deepEqual(parsed.connectpeer.value.peers, [])
+    assert.equal(expectsOutboundPeers(parsed), false)
 
     await conf.merge({}, { dbcache: 512 })
     assert.match(await readFile(path, 'utf8'), /^connect=0$/m)
@@ -43,6 +48,7 @@ for (const setting of ['connect=', 'connect=0']) {
       },
     )
     assert.doesNotMatch(await readFile(path, 'utf8'), /^connect=/m)
+    assert.equal(expectsOutboundPeers(await conf.read().once()), true)
   })
 }
 
@@ -88,6 +94,7 @@ for (const [before, peerLines, selection] of [
     const merged = await conf.read().once()
     assert.equal(merged.connectpeer.selection, selection)
     assert.equal(merged.maxmempool, 256)
+    assert.equal(expectsOutboundPeers(merged), true)
   })
 }
 
@@ -111,4 +118,52 @@ test('switching from Add Node to Connect drops the old Add Node list', async (t)
   assert.deepEqual(text.match(/^(?:connect|addnode)=.*$/gm) ?? [], [
     'connect=192.0.2.2:8333',
   ])
+  assert.equal(expectsOutboundPeers(await conf.read().once()), true)
+
+  await conf.merge(
+    {},
+    { connectpeer: { selection: 'connect', value: { peers: [] } } },
+  )
+  assert.match(await readFile(path, 'utf8'), /^connect=0$/m)
+  assert.equal(expectsOutboundPeers(await conf.read().once()), false)
 })
+
+for (const password of [
+  String.raw`token=padding;\literal`,
+  '"token=padding"',
+  'true',
+  '\u00a0token\u00a0',
+]) {
+  test(`i2pd preserves literal settings for ${JSON.stringify(password)}`, async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), 'i2pd-conf-'))
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    const path = join(dir, 'i2pd.conf')
+    const conf = i2pdConfFile.withPath(path)
+    await writeFile(
+      path,
+      [
+        'i2pcontrol.port=17650',
+        '[i2pcontrol.]',
+        'enabled=ON',
+        `password=${password}`,
+        '[socksproxy.inbound]',
+        'quantity=6',
+        '',
+      ].join('\n'),
+    )
+
+    const settings = {
+      enabled: true,
+      address: '127.0.0.1',
+      port: 17650,
+      password,
+    }
+    assert.deepEqual((await conf.read().once()).i2pcontrol, settings)
+
+    await conf.merge({}, {})
+    const text = await readFile(path, 'utf8')
+    assert.ok(text.includes(`\npassword=${password}\n`))
+    assert.match(text, /^inbound\.quantity=6$/m)
+    assert.deepEqual((await conf.read().once()).i2pcontrol, settings)
+  })
+}

@@ -31,6 +31,7 @@ export default {
     26: 'Validación en segundo plano',
     27: 'Todos los bloques están validados',
     28: 'Validando bloques históricos: ${percentage}%',
+    29: 'No hay pares salientes configurados (entrantes: ${inbound})',
 
     // interfaces.ts
     100: 'RPC',
@@ -315,7 +316,8 @@ export default {
     1962: 'Iniciando el enrutador I2P',
     1963: 'Construyendo la base de datos de la red',
     1964: 'No se encontraron pares. El enrutador no pudo contactar con ningún servidor de resiembra, lo que suele significar que este servidor no puede resolver DNS. Revise Sistema > Servidores DNS.',
-    1965: 'El enrutador I2P informó del estado de error ${status}',
+    1965: 'El enrutador I2P informó del error ${code}',
+    1966: 'I2PControl está desactivado',
     2005: '- Agregar nodo: conecta con estos nodos además de con los pares que Bitcoin encuentra por sí mismo.\n- Conectar: desactiva las conexiones salientes automáticas. Al guardar una configuración que ya está en modo Conectar, se conservan las entradas addnode añadidas manualmente en bitcoin.conf.',
     2006: 'Bitcoin olvida los pares que ha conocido y busca otros nuevos al iniciarse de nuevo, por lo que la conexión puede tardar más.',
   } satisfies LangDict,
@@ -349,6 +351,7 @@ export default {
     26: 'Hintergrundvalidierung',
     27: 'Alle Blöcke sind validiert',
     28: 'Historische Blöcke werden validiert: ${percentage}%',
+    29: 'Keine ausgehenden Peers konfiguriert (eingehend: ${inbound})',
 
     // interfaces.ts
     100: 'RPC',
@@ -633,7 +636,8 @@ export default {
     1962: 'I2P-Router wird gestartet',
     1963: 'Netzwerkdatenbank wird aufgebaut',
     1964: 'Keine Peers gefunden. Der Router konnte keinen Reseed-Server erreichen, was in der Regel bedeutet, dass dieser Server keine DNS-Namen auflösen kann. Prüfen Sie System > DNS-Server.',
-    1965: 'Der I2P-Router meldete den Fehlerstatus ${status}',
+    1965: 'Der I2P-Router meldete den Fehler ${code}',
+    1966: 'I2PControl ist deaktiviert',
     2005: '- Knoten hinzufügen: verbindet sich zusätzlich zu den Peers, die Bitcoin selbst findet, mit diesen Knoten.\n- Verbinden: deaktiviert automatische ausgehende Verbindungen. Beim Speichern einer bestehenden Konfiguration im Modus Verbinden bleiben manuell eingetragene addnode-Einträge in bitcoin.conf erhalten.',
     2006: 'Bitcoin vergisst die Peers, die es kennengelernt hat, und sucht beim nächsten Start neue, daher kann der Verbindungsaufbau länger dauern.',
   } satisfies LangDict,
@@ -667,6 +671,7 @@ export default {
     26: 'Walidacja w tle',
     27: 'Wszystkie bloki są zweryfikowane',
     28: 'Weryfikowanie historycznych bloków: ${percentage}%',
+    29: 'Brak ustawionych węzłów wychodzących (przychodzące: ${inbound})',
 
     // interfaces.ts
     100: 'RPC',
@@ -951,7 +956,8 @@ export default {
     1962: 'Uruchamianie routera I2P',
     1963: 'Budowanie bazy danych sieci',
     1964: 'Nie znaleziono węzłów. Router nie mógł połączyć się z żadnym serwerem reseed, co zwykle oznacza, że ten serwer nie rozwiązuje nazw DNS. Sprawdź System > Serwery DNS.',
-    1965: 'Router I2P zgłosił status błędu ${status}',
+    1965: 'Router I2P zgłosił błąd ${code}',
+    1966: 'I2PControl jest wyłączony',
     2005: '- Dodaj węzeł: łączy się z tymi węzłami oprócz peerów, które Bitcoin znajduje sam.\n- Połącz: wyłącza automatyczne połączenia wychodzące. Zapisanie istniejącej konfiguracji w trybie Połącz zachowuje wpisy addnode dodane ręcznie w bitcoin.conf.',
     2006: 'Bitcoin zapomina poznane peery i przy następnym uruchomieniu szuka nowych, więc nawiązanie połączeń może potrwać dłużej.',
   } satisfies LangDict,
@@ -985,6 +991,7 @@ export default {
     26: 'Validation en arrière-plan',
     27: 'Tous les blocs sont validés',
     28: 'Validation des blocs historiques : ${percentage}%',
+    29: 'Aucun pair sortant configuré (entrants : ${inbound})',
 
     // interfaces.ts
     100: 'RPC',
@@ -1269,7 +1276,8 @@ export default {
     1962: 'Démarrage du routeur I2P',
     1963: 'Construction de la base de données du réseau',
     1964: "Aucun pair trouvé. Le routeur n'a pu joindre aucun serveur de réamorçage, ce qui signifie généralement que ce serveur ne peut pas résoudre les noms DNS. Vérifiez Système > Serveurs DNS.",
-    1965: "Le routeur I2P a signalé le statut d'erreur ${status}",
+    1965: "Le routeur I2P a signalé l'erreur ${code}",
+    1966: 'I2PControl est désactivé',
     2005: "- Ajouter un nœud : se connecte à ces nœuds en plus des pairs que Bitcoin trouve lui-même.\n- Connecter : désactive les connexions sortantes automatiques. L'enregistrement d'une configuration déjà en mode Connecter conserve les entrées addnode ajoutées manuellement dans bitcoin.conf.",
     2006: "Bitcoin oublie les pairs qu'il a appris et en cherche de nouveaux à son prochain démarrage ; la connexion peut donc prendre plus de temps.",
   } satisfies LangDict,

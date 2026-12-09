@@ -8,9 +8,11 @@ import {
   peerPortInternal,
   peerPortLocal,
   peerPortOnionLoopback,
+  readVerbatimIni,
   rpcallowip,
   rpcbind,
   rpccookiefile,
+  writeVerbatimIni,
   zmqBundle,
 } from '../utils'
 
@@ -633,14 +635,24 @@ export const fullConfigSpec = sdk.InputSpec.of({
   }),
 })
 
+type BitcoinConf = T.DeepPartial<typeof fullConfigSpec._TYPE>
+
 const noAutomaticPeers = '0'
 
 const nonEmptyPeers = (peers?: (string | undefined)[]) =>
   peers?.filter((peer): peer is string => !!peer) ?? []
 
-function fileToForm(
-  input: z.infer<typeof shape>,
-): T.DeepPartial<typeof fullConfigSpec._TYPE> {
+// Hand-written addnode entries stay beside an existing Connect list.
+const extraConnectPeers = (raw: BitcoinConf['raw']) =>
+  raw?.connect === undefined ? [] : nonEmptyPeers(raw.addnode)
+
+/** Empty Connect mode expects only the hand-written addnode peers. */
+export const expectsOutboundPeers = ({ connectpeer, raw }: BitcoinConf) =>
+  connectpeer?.selection !== 'connect' ||
+  !!connectpeer.value?.peers?.length ||
+  extraConnectPeers(raw).length > 0
+
+function fileToForm(input: z.infer<typeof shape>): BitcoinConf {
   const {
     persistmempool,
     maxmempool,
@@ -752,9 +764,7 @@ function fileToForm(
 
 // @TODO: formToFile and fileToForm have no exhaustiveness check — if a new field
 // is added to fullConfigSpec, TypeScript won't warn that it's missing here.
-function formToFile(
-  input: T.DeepPartial<typeof fullConfigSpec._TYPE>,
-): z.infer<typeof shape> {
+function formToFile(input: BitcoinConf): z.infer<typeof shape> {
   const {
     raw,
     persistmempool,
@@ -810,13 +820,10 @@ function formToFile(
   const onlynetOut = dropI2p ? withoutI2p : [...selected, ...unlisted]
   const peers = nonEmptyPeers(connectpeer?.value?.peers)
   const connect = connectpeer?.selection === 'connect' ? peers : undefined
-  // Hand-written addnode entries stay beside a Connect list the file already had.
   const addnode =
     connectpeer?.selection === 'addnode'
       ? peers
-      : connect && raw?.connect !== undefined
-        ? nonEmptyPeers([raw.addnode ?? []].flat())
-        : undefined
+      : connect && extraConnectPeers(raw)
 
   return {
     ...raw,
@@ -904,21 +911,12 @@ function formToFile(
   }
 }
 
-// Mirrors bitcoind's parser, which keeps quotes and backslashes as written.
 function fromBitcoinConf(text: string) {
-  const conf: Record<string, unknown> = {}
-  const sections: Record<string, Record<string, unknown>> = {}
-  let entries = conf
-  for (const line of text.split('\n')) {
-    const entry = line.split('#')[0].trim()
-    if (entry.startsWith('[') && entry.endsWith(']')) {
-      entries = sections[entry.slice(1, -1)] ??= {}
-      continue
-    }
-    const eq = entry.indexOf('=')
-    if (eq === -1) continue
-    const key = entry.slice(0, eq).trim()
-    const value = entry.slice(eq + 1).trim()
+  const conf: Record<string, unknown> = Object.create(null)
+  const sections: Record<string, Record<string, unknown>> = Object.create(null)
+  for (const { section, key, value } of readVerbatimIni(text)) {
+    const entries =
+      section === null ? conf : (sections[section] ??= Object.create(null))
     entries[key] = Object.hasOwn(entries, key)
       ? [entries[key], value].flat()
       : value
@@ -927,26 +925,7 @@ function fromBitcoinConf(text: string) {
   return conf
 }
 
-export function toBitcoinConf(
-  conf: Record<string, unknown>,
-  section?: string,
-): string {
-  const isSection = (v: unknown): v is Record<string, unknown> =>
-    !!v && typeof v === 'object' && !Array.isArray(v)
-  let text = ''
-  for (const [key, value] of Object.entries(conf))
-    if (value !== undefined && !isSection(value))
-      for (const v of [value].flat().map(String))
-        // bitcoind reads a value only to the end of its line or its first #, so one holding either cannot be written.
-        if (!/[#\r\n]/.test(v)) text += `${key}=${v}\n`
-  if (section && text) text = `[${section}]\n${text}`
-  for (const [key, value] of Object.entries(conf))
-    if (isSection(value)) {
-      const child = toBitcoinConf(value, section ? `${section}.${key}` : key)
-      text += text && child ? `\n${child}` : child
-    }
-  return text
-}
+export { writeVerbatimIni as toBitcoinConf }
 
 export const bitcoinConfFile = FileHelper.string(
   {
@@ -956,6 +935,6 @@ export const bitcoinConfFile = FileHelper.string(
   fullConfigSpec.partialValidator,
   {
     onRead: (text: string) => fileToForm(shape.parse(fromBitcoinConf(text))),
-    onWrite: (form) => toBitcoinConf(stringifyPrimitives(formToFile(form))),
+    onWrite: (form) => writeVerbatimIni(stringifyPrimitives(formToFile(form))),
   },
 )
