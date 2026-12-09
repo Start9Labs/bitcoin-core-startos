@@ -76,7 +76,7 @@ export const i2pSocksPort = 4447
 export const i2PSamAddress = `127.0.0.1:${i2pSamPort}`
 
 export const bitcoinMounts = sdk.Mounts.of().mountVolume({
-  volumeId: 'main',
+  volume: sdk.volumes.main,
   subpath: null,
   mountpoint: rootDir,
   readonly: false,
@@ -183,6 +183,50 @@ export function rpcArgs(): string[] {
 /** Full bitcoin-cli command prefix for actions running in temp subcontainers. */
 export function bitcoinCliArgs(): string[] {
   return ['bitcoin-cli', ...rpcArgs()]
+}
+
+const trimIniWhitespace = (text: string) =>
+  text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
+
+/** Yields INI values with literal quotes and backslashes. */
+export function* readVerbatimIni(text: string) {
+  let section: string | null = null
+  for (const line of text.split('\n')) {
+    const entry = trimIniWhitespace(line.split('#')[0])
+    if (entry.startsWith('[') && entry.endsWith(']')) {
+      section = entry.slice(1, -1)
+      continue
+    }
+    const eq = entry.indexOf('=')
+    if (eq !== -1) {
+      yield {
+        section,
+        key: trimIniWhitespace(entry.slice(0, eq)),
+        value: trimIniWhitespace(entry.slice(eq + 1)),
+      }
+    }
+  }
+}
+
+/** Writes literal INI values. Omits values containing `#` or line breaks. */
+export function writeVerbatimIni(
+  conf: Record<string, unknown>,
+  section?: string,
+): string {
+  const isSection = (v: unknown): v is Record<string, unknown> =>
+    !!v && typeof v === 'object' && !Array.isArray(v)
+  let text = ''
+  for (const [key, value] of Object.entries(conf))
+    if (value !== undefined && !isSection(value))
+      for (const v of [value].flat().map(String))
+        if (!/[#\r\n]/.test(v)) text += `${key}=${v}\n`
+  if (section && text) text = `[${section}]\n${text}`
+  for (const [key, value] of Object.entries(conf))
+    if (isSection(value)) {
+      const child = writeVerbatimIni(value, section ? `${section}.${key}` : key)
+      text += text && child ? `\n${child}` : child
+    }
+  return text
 }
 
 export const zmqBundle = {
