@@ -95,8 +95,8 @@ const CHURN_FAMILIES: RegExp[] = [
   /^Garlic: (Flags\/static section|Payload for router) AEAD verification failed$/,
   /^Garlic: Payload section AEAD decryption failed$/,
   /^Garlic: Incoming sessions come too often$/,
-  // The I2P health check's own `RouterInfo` call: i2pd 3.0 requires the
-  // `Token` parameter and then logs it as an unknown request.
+  /^ElGamal decrypt hash doesn't match$/,
+  // i2pd 3.0 logs its required `Token` parameter as an unknown request.
   /^I2PControl: RouterInfo unknown request Token$/,
 ]
 

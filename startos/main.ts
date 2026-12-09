@@ -15,7 +15,6 @@ import {
   GetBlockchainInfo,
   GetChainstates,
   GetNetworkInfo,
-  i2pControlPort,
   peerPortOnion,
   peerPortOnionLoopback,
   rootDir,
@@ -29,6 +28,7 @@ import {
 
 // JSON-RPC helper for i2pd's I2PControl API (uses self-signed cert)
 const i2pControlRpc = (
+  port: number,
   signal: AbortSignal,
   method: string,
   params: Record<string, unknown>,
@@ -38,7 +38,7 @@ const i2pControlRpc = (
     const req = request(
       {
         hostname: '127.0.0.1',
-        port: i2pControlPort,
+        port,
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -64,32 +64,37 @@ const i2pControlRpc = (
     req.end(body)
   })
 
-// i2pd 3.0 refuses every I2PControl method but `Authenticate` without a
-// token, and a token expires after an hour.
-let i2pControlToken: string | undefined
 const invalidTokenCode = -32602
 
-const i2pControlRouterInfo = async (
-  signal: AbortSignal,
-  password: string | undefined,
-) => {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    if (!i2pControlToken) {
-      const auth = await i2pControlRpc(signal, 'Authenticate', {
-        API: 1,
-        Password: password ?? 'itoopie',
+const makeI2pRouterInfoReader = ({
+  port,
+  password,
+}: {
+  port: number
+  password: string
+}) => {
+  let token: string | undefined
+  return async (signal: AbortSignal) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (!token) {
+        const auth = await i2pControlRpc(port, signal, 'Authenticate', {
+          API: 1,
+          Password: password,
+        })
+        signal.throwIfAborted()
+        token = auth?.result?.Token
+        if (!token) return auth
+      }
+      const info = await i2pControlRpc(port, signal, 'RouterInfo', {
+        'i2p.router.net.status': null,
+        'i2p.router.netdb.knownpeers': null,
+        'i2p.router.netdb.activepeers': null,
+        Token: token,
       })
-      i2pControlToken = auth?.result?.Token
-      if (!i2pControlToken) return auth
+      signal.throwIfAborted()
+      if (info?.error?.code !== invalidTokenCode) return info
+      token = undefined
     }
-    const info = await i2pControlRpc(signal, 'RouterInfo', {
-      'i2p.router.net.status': null,
-      'i2p.router.netdb.knownpeers': null,
-      'i2p.router.netdb.activepeers': null,
-      Token: i2pControlToken,
-    })
-    if (info?.error?.code !== invalidTokenCode) return info
-    i2pControlToken = undefined
   }
 }
 
@@ -648,6 +653,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       console.info(
         `i2pd log filter active: ${CHURN_FAMILY_COUNT} known-weather families`,
       )
+      const readRouterInfo = makeI2pRouterInfoReader(i2pdConf.i2pcontrol)
 
       return {
         subcontainer: i2pdSub,
@@ -671,10 +677,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           gracePeriod: 5 * 60 * 1000,
           fn: async (signal) => {
             try {
-              const info = await i2pControlRouterInfo(
-                signal,
-                i2pdConf?.i2pcontrol.password,
-              )
+              const info = await readRouterInfo(signal)
               const netStatus = info?.result?.['i2p.router.net.status']
               const knownPeers = info?.result?.['i2p.router.netdb.knownpeers']
               const activePeers = info?.result?.['i2p.router.netdb.activepeers']

@@ -3,9 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { i2pdLogFilter, isI2pdChurn } from '../startos/i2pdLogFilter.ts'
 
-// At least one real line per drop family, in CHURN_FAMILIES order, taken
-// verbatim from two i2pd 2.58.0 field exports (identifiers included — they
-// are public router hashes).
+// Covers each drop family across i2pd 2.58.0 and 3.0.0.
 const DROPPED = [
   '12:44:05@235/warn - Transports: Session to peer ScbqgA4rDJDYsALzrkV~e7ztFYWD-v6Nyyknjoh15WE= has not been created in 15 seconds',
   '10:44:07@224/warn - NTCP2: SessionCreated read error: End of file',
@@ -67,6 +65,7 @@ const DROPPED = [
   '10:58:15@96/warn - Garlic: Payload for router AEAD verification failed',
   '10:58:05@96/warn - Garlic: Payload section AEAD decryption failed',
   '10:58:20@96/error - Garlic: Incoming sessions come too often',
+  "10:59:00@96/error - ElGamal decrypt hash doesn't match",
   '03:03:13@603/error - I2PControl: RouterInfo unknown request Token',
   // Header-format drift must not blind the matcher: a leading date token,
   // fractional seconds, or an alphanumeric thread id still parses.

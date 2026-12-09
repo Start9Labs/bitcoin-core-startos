@@ -13,6 +13,8 @@ import {
   rpcbind,
   rpcbindPruned,
   rpccookiefile,
+  verbatimConfEntries,
+  writeVerbatimConf,
   zmqBundle,
 } from '../utils'
 
@@ -873,21 +875,12 @@ function formToFile(
   }
 }
 
-// Mirrors bitcoind's parser, which keeps quotes and backslashes as written.
 function fromBitcoinConf(text: string) {
-  const conf: Record<string, unknown> = {}
-  const sections: Record<string, Record<string, unknown>> = {}
-  let entries = conf
-  for (const line of text.split('\n')) {
-    const entry = line.split('#')[0].trim()
-    if (entry.startsWith('[') && entry.endsWith(']')) {
-      entries = sections[entry.slice(1, -1)] ??= {}
-      continue
-    }
-    const eq = entry.indexOf('=')
-    if (eq === -1) continue
-    const key = entry.slice(0, eq).trim()
-    const value = entry.slice(eq + 1).trim()
+  const conf: Record<string, unknown> = Object.create(null)
+  const sections: Record<string, Record<string, unknown>> = Object.create(null)
+  for (const [section, key, value] of verbatimConfEntries(text)) {
+    const entries =
+      section === undefined ? conf : (sections[section] ??= Object.create(null))
     entries[key] = Object.hasOwn(entries, key)
       ? [entries[key], value].flat()
       : value
@@ -896,26 +889,7 @@ function fromBitcoinConf(text: string) {
   return conf
 }
 
-export function toBitcoinConf(
-  conf: Record<string, unknown>,
-  section?: string,
-): string {
-  const isSection = (v: unknown): v is Record<string, unknown> =>
-    !!v && typeof v === 'object' && !Array.isArray(v)
-  let text = ''
-  for (const [key, value] of Object.entries(conf))
-    if (value !== undefined && !isSection(value))
-      for (const v of [value].flat().map(String))
-        // bitcoind reads a value only to the end of its line or its first #, so one holding either cannot be written.
-        if (!/[#\r\n]/.test(v)) text += `${key}=${v}\n`
-  if (section && text) text = `[${section}]\n${text}`
-  for (const [key, value] of Object.entries(conf))
-    if (isSection(value)) {
-      const child = toBitcoinConf(value, section ? `${section}.${key}` : key)
-      text += text && child ? `\n${child}` : child
-    }
-  return text
-}
+export { writeVerbatimConf as toBitcoinConf }
 
 export const bitcoinConfFile = FileHelper.string(
   {
@@ -925,6 +899,6 @@ export const bitcoinConfFile = FileHelper.string(
   fullConfigSpec.partialValidator,
   {
     onRead: (text: string) => fileToForm(shape.parse(fromBitcoinConf(text))),
-    onWrite: (form) => toBitcoinConf(stringifyPrimitives(formToFile(form))),
+    onWrite: (form) => writeVerbatimConf(stringifyPrimitives(formToFile(form))),
   },
 )
