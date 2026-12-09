@@ -49,20 +49,39 @@ const coreConfigBoolean = (value: string) =>
   value === '' || !!Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1])
 
 // Core uses the first scalar assignment within a config section.
-const firstConfigValue = (value: unknown) =>
-  Array.isArray(value) ? value[0] : value
-
 const iniBoolean = z
-  .preprocess(
-    firstConfigValue,
-    z.union([
-      z.string().transform(coreConfigBoolean),
-      z.number().transform((n) => !!n),
-      z.boolean(),
-    ]),
-  )
+  .union([
+    z.string().transform(coreConfigBoolean),
+    z.number().transform((n) => !!n),
+    z.boolean(),
+  ])
   .optional()
   .catch(undefined)
+
+const coreScalarShape = {
+  persistmempool: iniBoolean,
+  datacarrier: iniBoolean,
+  permitbaremultisig: iniBoolean,
+  v2transport: iniBoolean,
+  blocksonly: iniBoolean,
+  i2pacceptincoming: iniBoolean,
+  disablewallet: iniBoolean,
+  avoidpartialspends: iniBoolean,
+  coinstatsindex: iniBoolean,
+  txindex: iniBoolean,
+  peerbloomfilters: iniBoolean,
+  blockfilterindex: z
+    .union([
+      z.literal('basic'),
+      z.enum(['', '1', '0']).transform((value) => value !== '0'),
+      z.literal([0, 1]).transform(Boolean),
+      z.boolean(),
+    ])
+    .optional()
+    .catch(undefined),
+  peerblockfilters: iniBoolean,
+  natpmp: iniBoolean,
+}
 
 export const minPrune = 550
 export const minConnections = 40
@@ -106,12 +125,9 @@ export const shape = z.looseObject({
   rpcworkqueue: iniNumber,
 
   // Mempool
-  persistmempool: iniBoolean,
   maxmempool: iniNumber,
   mempoolexpiry: iniNumber,
-  datacarrier: iniBoolean,
   datacarriersize: iniNumber,
-  permitbaremultisig: iniBoolean,
   minrelaytxfee: iniNumber,
   bytespersigop: iniNumber,
 
@@ -122,7 +138,6 @@ export const shape = z.looseObject({
   onlynet: iniStringArray,
   externalip: iniStringArray,
   whitelist: iniStringArray,
-  v2transport: iniBoolean,
   connect: iniStringArray,
   addnode: iniStringArray,
   maxconnections: z
@@ -135,13 +150,9 @@ export const shape = z.looseObject({
     .transform((v) => (v < minConnections ? minConnections : v))
     .optional()
     .catch(undefined),
-  blocksonly: iniBoolean,
   i2psam: z.literal(i2PSamAddress).optional().catch(undefined),
-  i2pacceptincoming: iniBoolean,
 
   // Wallet
-  disablewallet: iniBoolean,
-  avoidpartialspends: iniBoolean,
   discardfee: iniNumber,
 
   // ZMQ
@@ -169,26 +180,10 @@ export const shape = z.looseObject({
     .pipe(z.number())
     .transform((v) => (v > 0 && v < minPrune ? minPrune : v))
     .catch(0),
-  coinstatsindex: iniBoolean,
-  txindex: iniBoolean,
-  peerbloomfilters: iniBoolean,
-  blockfilterindex: z
-    .preprocess(
-      firstConfigValue,
-      z.union([
-        z.literal('basic'),
-        z.enum(['', '1', '0']).transform((value) => value !== '0'),
-        z.literal([0, 1]).transform(Boolean),
-        z.boolean(),
-      ]),
-    )
-    .optional()
-    .catch(undefined),
-  peerblockfilters: iniBoolean,
-  natpmp: iniBoolean,
   // Must-be-absent: this build logs "Ignoring unknown configuration value" for it on every start.
   consensusrules: z.undefined().optional().catch(undefined),
   maxuploadtarget: iniNumber,
+  ...coreScalarShape,
 })
 
 function stringifyPrimitives(a: unknown): any {
@@ -912,11 +907,22 @@ function fromBitcoinConf(text: string) {
   const sections: Record<string, Record<string, unknown>> = Object.create(null)
   // Core preserves vertical tabs and form feeds in config tokens.
   const trim = (s: string) => s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
+  const settings = new Map<string, (string | true)[]>()
   for (const { section, key, value } of readVerbatimIni(text, trim)) {
     // Negation discards earlier connect entries in the default section.
     if (section === null && key === 'noconnect' && coreConfigBoolean(value)) {
       conf.connect = []
       delete conf.noconnect
+      continue
+    }
+    const name = key.startsWith('no') ? key.slice(2) : key
+    if (section === null && Object.hasOwn(coreScalarShape, name)) {
+      // Core treats double negation as the literal value "1".
+      const setting = name === key ? value : !coreConfigBoolean(value)
+      const values = settings.get(name) ?? []
+      if (setting === false) values.length = 0
+      else values.push(setting)
+      settings.set(name, values)
       continue
     }
     const entries =
@@ -926,6 +932,11 @@ function fromBitcoinConf(text: string) {
       : value
   }
   for (const [name, section] of Object.entries(sections)) conf[name] ??= section
+  for (const [name, values] of settings) {
+    // Core reads the first scalar value after the last negation.
+    conf[name] = values[0] ?? false
+    if (!values.length) conf[`no${name}`] = '1'
+  }
   return conf
 }
 
@@ -937,6 +948,16 @@ export const bitcoinConfFile = FileHelper.string(
   fullConfigSpec.partialValidator,
   {
     onRead: (text: string) => fileToForm(shape.parse(fromBitcoinConf(text))),
-    onWrite: (form) => toBitcoinConf(stringifyPrimitives(formToFile(form))),
+    onWrite: (form) => {
+      const conf = formToFile(form)
+      for (const name of Object.keys(coreScalarShape)) {
+        const negated = `no${name}`
+        if (conf[negated] !== '1') continue
+        // A later includeconf assignment can override a negation.
+        if (conf[name] === false) delete conf[name]
+        else delete conf[negated]
+      }
+      return toBitcoinConf(stringifyPrimitives(conf))
+    },
   },
 )
