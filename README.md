@@ -52,7 +52,7 @@ Verification is a signer quorum rather than a single trusted key: `SHA256SUMS.as
 | `proxy-sub`    | `btc-rpc-proxy`         | while the node is pruned | Serves RPC on 8332 and fetches pruned blocks over p2p                                                                                                                                                                                 |
 | _temporaries_  | built locally, `python` | seconds to hours         | One per action that shells out — `assumeutxo`, `delete-peers`, `delete-txindex`, `delete-coinstats`, `delete-blockfilter`, `getnetworkinfo`, `getblockchaininfo`, and `rpc-auth-generator` (the `python` image, running `rpcauth.py`) |
 
-Four oneshots bracket the daemons. `nocow` sets the btrfs no-COW attribute on every directory and regular file in the data directory, skipping sockets, and `clean-chainstate-old` deletes leftover `chainstate.old` directories; both must finish before `bitcoind` starts. `synced-true` runs after it, and is described under [Installation and First-Run Flow](#installation-and-first-run-flow). `publish-rpc` also runs each time `bitcoind` becomes ready, copying the cookie and the `prune` setting to the `public` volume for dependents.
+Four oneshots bracket the daemons. `nocow` sets the btrfs no-COW attribute on every directory and regular file in the data directory, skipping sockets, and `clean-chainstate-old` removes retired chainstate at the data root and in Core's network subdirectories, never in `wallets/`. Both must finish before `bitcoind` starts. `synced-true` runs after it, and is described under [Installation and First-Run Flow](#installation-and-first-run-flow). `publish-rpc` also runs each time `bitcoind` becomes ready, copying the cookie and the `prune` setting to the `public` volume for dependents.
 
 The i2pd image has no riscv64 build and is declared `emulateMissing: true`, so on riscv64 hardware the I2P router runs emulated.
 
@@ -60,11 +60,11 @@ The i2pd image has no riscv64 build and is declared `emulateMissing: true`, so o
 
 Three volumes. Everything Bitcoin Core writes lives in one; the embedded I2P router keeps its own; dependents read the third.
 
-| Volume   | Mount Point      | Purpose                                                                                                                                       |
-| -------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `main`   | `/root/.bitcoin` | The bitcoind data directory — `bitcoin.conf`, `blocks/`, `chainstate/`, `indexes/`, wallets, `peers.dat`, the RPC `.cookie`, and `store.json` |
-| `i2pd`   | `/home/i2pd`     | i2pd's data directory — `data/i2pd.conf`, the router identity, and its netDb                                                                  |
-| `public` | —                | Copies of the RPC cookie (`.cookie`) and the `prune` setting for dependents. Not mounted by bitcoind; not backed up                           |
+| Volume   | Mount Point      | Purpose                                                                                                                                          |
+| -------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `main`   | `/root/.bitcoin` | The bitcoind data directory — `bitcoin.conf`, `blocks/`, `chainstate/`, `indexes/`, `wallets/`, `peers.dat`, the RPC `.cookie`, and `store.json` |
+| `i2pd`   | `/home/i2pd`     | i2pd's data directory — `data/i2pd.conf`, the router identity, and its netDb                                                                     |
+| `public` | —                | Copies of the RPC cookie (`.cookie`) and the `prune` setting for dependents. Not mounted by bitcoind; not backed up                              |
 
 **Dependents mount the `public` volume (`rpcVolumeId`), never `main`**, which holds the wallets. `publish-rpc` writes `.cookie` (`rpcCookieName`, mode 0600) and `prune` (`rpcPruneName`, bitcoind's `prune` setting, `0` when unpruned) each time `bitcoind` becomes ready, each through a temp file and a rename; the published cookie is removed at the start of every run, so its absence means Bitcoin is down. Mount the volume, never a file in it: a file mount keeps the copy of the start it was made on.
 
@@ -220,7 +220,7 @@ All four are idempotent: deleting a file that is already gone succeeds.
 
 Bootstraps a new node from a UTXO snapshot instead of waiting out a full sync. Run it on a node that is still syncing; it is hidden once the node is fully synced, and disabled while a download is running or a loaded snapshot is still being validated.
 
-- **What it changes:** downloads the snapshot into `tmp/` on the `main` volume — over https only, redirects included, and only once 10 GiB is free there — loads it with `loadtxoutset` as the active chainstate, and sets `snapshotInUse` in `store.json`.
+- **What it changes:** downloads the snapshot into `tmp/snap/` on the `main` volume — over https only, redirects included, and only once 10 GiB is free there — loads it with `loadtxoutset` as the active chainstate, and sets `snapshotInUse` in `store.json`.
 - **Cost:** hours. The download is bounded by a transfer-speed floor rather than a deadline, and by size: it stops at 10 GiB, above the only snapshot this Core accepts (height 840,000's, 9.77 GB), counted across all six attempts a dropped transfer may resume in. It then waits — up to six hours — for the node's headers to reach the snapshot height before loading. Background sync from genesis continues underneath and eventually validates up to that height; the `background-validation` health check tracks it.
 - **What happens next:** the action returns as soon as the download starts, so the work outlives the request. Success is visible as the chainstate jumping forward; failure arrives as a [task](#tasks).
 - **Repeat safety:** safe to re-run, but not resumable across attempts. The temporary file is deleted whether the attempt succeeded or failed — `loadtxoutset` consumes it — so a retry downloads from scratch.
@@ -283,11 +283,11 @@ The empty-network-database case is usually not an I2P fault. Reseeding resolves 
 
 ## Backups and Restore
 
-`main` and `i2pd` are copied wholesale, each with its own exclude list rooted at the volume (a wallet may share a name with an excluded path, so no pattern may match below the root); `public` is not backed up. There is no dump step and no database engine involved. What makes the backup small is the exclude list, and what it excludes is everything the node can rebuild for itself.
+`main` and `i2pd` are copied wholesale, each with its own exclude list rooted at the volume; `public` is not backed up. There is no dump step and no database engine involved. The default mainnet wallet directory is `wallets/`, outside these exclusions. An explicitly configured wallet directory stays in place. The wallet migration refuses to move files if the new layout cannot preserve an autoload path. If an excluded directory contains a `wallet.dat` file, of any network, or a standalone legacy wallet database, the backup stops before rsync changes the target.
 
-- **Excluded from `main`:** `blocks/`, `chainstate/`, `chainstate.old/`, `indexes/`, and `.cookie` (regenerated every start). That is the entire chain, so a backup is megabytes rather than hundreds of gigabytes. Wallet journals are kept, so a wallet caught mid-write restores consistently.
+- **Excluded from `main`:** `blocks/`, `chainstate/`, `chainstate.old/`, `chainstate_snapshot/`, `indexes/`, `tmp/snap/` (Download UTXO Snapshot's scratch directory), and `.cookie` (regenerated every start). That is the entire chain, so a backup is megabytes rather than hundreds of gigabytes. Wallet journals are kept, so a wallet caught mid-write restores consistently.
 - **Excluded from `i2pd`:** the router's `netDb/`, `peerProfiles/`, `addressbook/`, `tags/`, `certificates/`, and pidfile — all re-derived by reseeding. `router.info` is derived too but is kept: restoring `router.keys` without it lands i2pd on a "malformed, creating new" path that emits one `Identity` parse error per netDb entry before it recovers.
-- **Included:** `bitcoin.conf`, `store.json`, wallet files, `peers.dat`, and i2pd's own `i2pd.conf` and router keys.
+- **Included:** `bitcoin.conf`, `store.json`, `wallets/`, `peers.dat`, and i2pd's own `i2pd.conf` and router keys.
 
 **A restore does not restore a synced node.** It restores the configuration, the wallets, and the package's own state; the node then performs a full Initial Block Download, rebuilding whichever indexes are enabled as it goes, and the I2P router reseeds from nothing. Download UTXO Snapshot is the supported way to shorten that wait. Until the sync finishes, a restored wallet's balance is only as complete as the chain the node has actually verified.
 

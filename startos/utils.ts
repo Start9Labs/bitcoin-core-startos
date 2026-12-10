@@ -51,6 +51,10 @@ export const rpcallowipPruned = '127.0.0.1/32'
 export const rootDir = '/root/.bitcoin'
 export const rpccookiefile = '.cookie'
 
+export const snapshotDownloadMount = 'tmp'
+/** Backups omit this scratch subtree, not its siblings. */
+export const snapshotDownloadDir = `${snapshotDownloadMount}/snap`
+
 /** The volume dependents mount read-only for RPC, holding copies bitcoind never touches — mount the volume, never a file in it, which each start replaces. */
 export const rpcVolumeId = 'public'
 export const rpcCookieName = '.cookie'
@@ -63,28 +67,6 @@ export const i2pControlPort = 7650
 export const i2pSocksPort = 4447
 
 export const i2PSamAddress = `127.0.0.1:${i2pSamPort}`
-
-const trimConf = (text: string) => text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
-
-/** Strips `#` comments; quotes and backslashes stay literal. */
-export function* verbatimConfEntries(text: string) {
-  let section: string | undefined
-  for (const line of text.split('\n')) {
-    const entry = trimConf(line.split('#', 1)[0])
-    if (entry.startsWith('[') && entry.endsWith(']')) {
-      section = entry.slice(1, -1)
-      continue
-    }
-    const eq = entry.indexOf('=')
-    if (eq !== -1) {
-      yield [
-        section,
-        trimConf(entry.slice(0, eq)),
-        trimConf(entry.slice(eq + 1)),
-      ] as const
-    }
-  }
-}
 
 /** Omits values containing `#` or a line break. */
 export function writeVerbatimConf(
@@ -225,3 +207,5 @@ export const zmqBundle = {
   zmqpubhashtx: `tcp://[::]:${zmqPortTransaction}`,
   zmqpubsequence: `tcp://[::]:${zmqPortTransaction}`,
 }
+
+export { verbatimConfEntries } from './fileModels/bitcoinConfSyntax'
