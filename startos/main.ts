@@ -26,6 +26,7 @@ import {
   rpcPruneName,
   rpcVolumeId,
 } from './utils'
+import { cleanOldChainstates } from './walletLayout'
 
 const ipcSocketFile = `${rootDir}/ipc/bitcoin-core.sock`
 
@@ -298,13 +299,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
       requires: [],
     })
     .addOneshot('clean-chainstate-old', {
-      subcontainer: bitcoindSub,
+      subcontainer: null,
       exec: {
-        command: [
-          'sh',
-          '-c',
-          `rm -rf ${rootDir}/chainstate.old ${rootDir}/*/chainstate.old`,
-        ],
+        fn: async () => {
+          await cleanOldChainstates(sdk.volumes.main.path)
+          return null
+        },
       },
       requires: [],
     })

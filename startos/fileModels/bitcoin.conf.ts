@@ -14,6 +14,14 @@ import {
   rpccookiefile,
   zmqBundle,
 } from '../utils'
+import {
+  appendCoreConfigValue,
+  bitcoinConfLines,
+  coreConfigBoolean,
+  coreConfigInteger,
+  coreConfigOption,
+  type CoreConfigValue,
+} from './bitcoinConfSyntax'
 
 // INI coercion helpers: INI parsing returns strings, with duplicate keys producing arrays.
 // Each uses .catch(undefined) to match the old optional(t) = t.optional().onMismatch(undefined)
@@ -40,15 +48,8 @@ const iniNumeric = (parse: (value: string) => number) =>
     .optional()
     .catch(undefined)
 
-// Core uses zero when an integer setting has no decimal prefix.
-const coreConfigInteger = (value: string) =>
-  Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1] ?? 0)
-
 const iniNumber = iniNumeric(Number)
 const iniInteger = iniNumeric(coreConfigInteger)
-
-const coreConfigBoolean = (value: string) =>
-  value === '' || !!coreConfigInteger(value)
 
 const iniBoolean = z
   .union([
@@ -957,32 +958,23 @@ function formToFile(
 
 // Mirrors bitcoind's parser, which keeps quotes and backslashes as written.
 function fromBitcoinConf(text: string) {
-  // Core preserves vertical tabs and form feeds in config tokens.
-  const trim = (s: string) => s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
   const conf: Record<string, unknown> = {}
   const sections: Record<string, Record<string, unknown>> = {}
-  const settings = new Map<string, (string | true)[]>()
+  const settings = new Map<string, CoreConfigValue[]>()
   let entries = conf
-  for (const line of text.split('\n')) {
-    const entry = trim(line.split('#')[0])
-    if (entry.startsWith('[') && entry.endsWith(']')) {
-      entries = sections[entry.slice(1, -1)] ??= {}
+  for (const line of bitcoinConfLines(text)) {
+    if ('section' in line) {
+      entries = sections[line.section] ??= {}
       continue
     }
-    const eq = entry.indexOf('=')
-    if (eq === -1) continue
-    const key = trim(entry.slice(0, eq))
-    const value = trim(entry.slice(eq + 1))
-    const name = key.startsWith('no') ? key.slice(2) : key
+    const { key, value } = line
+    const { name, negated } = coreConfigOption(key)
     if (
       entries === conf &&
       (name === 'connect' || Object.hasOwn(coreScalarShape, name))
     ) {
-      // Core treats double negation as the literal value "1".
-      const setting = name === key ? value : !coreConfigBoolean(value)
       const values = settings.get(name) ?? []
-      if (setting === false) values.length = 0
-      else values.push(setting)
+      appendCoreConfigValue(values, value, negated)
       settings.set(name, values)
       continue
     }
