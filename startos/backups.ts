@@ -7,6 +7,7 @@ export const { createBackup, restoreInit } = sdk.setupBackups(async () =>
         '/blocks/',
         '/chainstate/',
         '/chainstate.old/',
+        '/chainstate_snapshot/',
         '/indexes/',
         '/.cookie',
       ],
