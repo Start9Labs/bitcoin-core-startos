@@ -10,16 +10,23 @@ import {
   peerPortInternal,
   peerPortLocal,
   peerPortOnionLoopback,
-  readVerbatimIni,
   rpcallowip,
   rpcallowipPruned,
   rpcbind,
   rpcbindPruned,
   rpccookiefile,
   stringifyVerbatimIni,
-  type VerbatimIniEntry,
   zmqBundle,
 } from '../utils'
+import {
+  appendCoreConfigValue,
+  coreConfigBoolean,
+  coreConfigInteger,
+  coreConfigOption,
+  readVerbatimIni,
+  type CoreConfigValue,
+  type VerbatimIniEntry,
+} from './bitcoinConfSyntax'
 
 // INI coercion helpers: INI parsing returns strings, with duplicate keys producing arrays.
 // Each uses .catch(undefined) to match the old optional(t) = t.optional().onMismatch(undefined)
@@ -46,15 +53,8 @@ const iniNumeric = (parse: (value: string) => number) =>
     .optional()
     .catch(undefined)
 
-// Core uses zero when an integer setting has no decimal prefix.
-const coreConfigInteger = (value: string) =>
-  Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1] ?? 0)
-
 const iniNumber = iniNumeric(Number)
 const iniInteger = iniNumeric(coreConfigInteger)
-
-const coreConfigBoolean = (value: string) =>
-  value === '' || !!coreConfigInteger(value)
 
 const iniBoolean = z
   .union([
@@ -924,10 +924,10 @@ function formToFile(
 
 function fromBitcoinConf(text: string) {
   const otherEntries: VerbatimIniEntry[] = []
-  const settings = new Map<string, (string | true)[]>()
+  const settings = new Map<string, CoreConfigValue[]>()
   for (const entry of readVerbatimIni(text)) {
     const [section, key, value] = entry
-    const name = key.startsWith('no') ? key.slice(2) : key
+    const { name, negated } = coreConfigOption(key)
     if (
       section !== undefined ||
       (name !== 'connect' && !Object.hasOwn(coreScalarShape, name))
@@ -935,10 +935,8 @@ function fromBitcoinConf(text: string) {
       otherEntries.push(entry)
       continue
     }
-    const setting = name === key ? value : !coreConfigBoolean(value)
     const values = settings.get(name) ?? []
-    if (setting === false) values.length = 0
-    else values.push(setting)
+    appendCoreConfigValue(values, value, negated)
     settings.set(name, values)
   }
 
