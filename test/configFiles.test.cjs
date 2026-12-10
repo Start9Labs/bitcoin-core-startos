@@ -22,6 +22,7 @@ require.extensions['.ts'] = (module, filename) => {
 const {
   bitcoinConfFile,
   expectsOutboundPeers,
+  fullConfigSpec,
 } = require('../startos/fileModels/bitcoin.conf.ts')
 const { i2pdConfFile } = require('../startos/fileModels/i2pd.conf.ts')
 
@@ -102,6 +103,129 @@ test('a final scalar negation survives an unrelated merge but not an edit', asyn
   await conf.merge({}, { blocksonly: true })
   text = await readFile(path, 'utf8')
   assert.deepEqual(text.match(/^(?:no)?blocksonly=.*$/gm), ['blocksonly=1'])
+})
+
+for (const [settings, key, value, lines] of [
+  [
+    'datacarriersize=42\ndatacarriersize=83\n',
+    'datacarriersize',
+    42,
+    ['datacarriersize=42'],
+  ],
+  [
+    'datacarriersize=\ndatacarriersize=83\n',
+    'datacarriersize',
+    0,
+    ['datacarriersize=0'],
+  ],
+  ['maxmempool=50\nmaxmempool=300\n', 'maxmempool', 50, ['maxmempool=50']],
+  [
+    'maxmempool=50\nnomaxmempool=1\nmaxmempool=300\nmaxmempool=200\n',
+    'maxmempool',
+    300,
+    ['maxmempool=300'],
+  ],
+  [
+    'maxmempool=50\nnomaxmempool=1\n',
+    'maxmempool',
+    undefined,
+    ['nomaxmempool=1'],
+  ],
+  ['prune=550\nnoprune=1\n', 'prune', 0, ['noprune=1']],
+  ['nomaxmempool=0\nmaxmempool=300\n', 'maxmempool', 1, ['maxmempool=1']],
+  ['norpcthreads=0\nrpcthreads=16\n', 'rpcthreads', 1, ['rpcthreads=1']],
+  ['rpcthreads=2\nrpcthreads=16\n', 'rpcthreads', 2, ['rpcthreads=2']],
+  ['rpcthreads=8.5\nrpcthreads=16\n', 'rpcthreads', 8, ['rpcthreads=8']],
+  [
+    'minrelaytxfee=0.00000001\nminrelaytxfee=0.00001\n',
+    'minrelaytxfee',
+    0.00000001,
+    ['minrelaytxfee=0.00000001'],
+  ],
+  [
+    'maxuploadtarget=25m\nmaxuploadtarget=100\n',
+    'maxuploadtarget',
+    undefined,
+    ['maxuploadtarget=25m'],
+  ],
+  ['prune=0\nprune=1000\n', 'prune', 0, ['prune=0']],
+  ['noprune=0\nprune=550\n', 'prune', 1, ['prune=1']],
+  ['prune=1e3\nprune=0\n', 'prune', 1, ['prune=1']],
+  ['prune=2\n', 'prune', 550, ['prune=550']],
+]) {
+  test(`round-trips numeric settings (${JSON.stringify(settings)})`, async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    const path = join(dir, 'bitcoin.conf')
+    const conf = bitcoinConfFile.withPath(path)
+    await writeFile(path, settings)
+
+    assert.equal((await conf.read().once())[key], value)
+    await conf.merge({}, { dbcache: 512 })
+
+    const text = await readFile(path, 'utf8')
+    const pattern = new RegExp(`^(?:no)?${key}=.*$`, 'gm')
+    assert.deepEqual(text.match(pattern) ?? [], lines)
+    assert.equal((await conf.read().once())[key], value)
+  })
+}
+
+test('RPC thread bounds apply to submitted settings', async () => {
+  const { validator } = await fullConfigSpec
+    .filter({ rpcthreads: true })
+    .build({ effects: {}, prefill: null })
+  assert.equal(validator.safeParse({ rpcthreads: 1 }).success, false)
+  assert.equal(validator.safeParse({ rpcthreads: 4 }).success, true)
+})
+
+test('editing a negated number replaces the negation', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(path, 'maxmempool=50\nnomaxmempool=1\n')
+
+  await conf.merge({}, { maxmempool: 300 })
+
+  const text = await readFile(path, 'utf8')
+  assert.deepEqual(text.match(/^(?:no)?maxmempool=.*$/gm), ['maxmempool=300'])
+})
+
+test('a number in MiB replaces a suffixed upload target', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(path, 'maxuploadtarget=25m\nmaxuploadtarget=100\n')
+
+  await conf.merge({}, { maxuploadtarget: 200 })
+
+  const text = await readFile(path, 'utf8')
+  assert.deepEqual(text.match(/^maxuploadtarget=.*$/gm), [
+    'maxuploadtarget=200',
+  ])
+})
+
+test('saving an archival prefill preserves the included pruning target', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(path, 'noprune=1\nincludeconf=other.conf\n')
+  await writeFile(join(dir, 'other.conf'), 'prune=550\n')
+
+  const { prune } = await conf.read().once()
+  await conf.merge({}, { prune, dbcache: 512 })
+
+  const text = await readFile(path, 'utf8')
+  assert.match(text, /^includeconf=other\.conf$/m)
+  assert.deepEqual(text.match(/^(?:no)?prune=.*$/gm), ['noprune=1'])
+
+  await conf.merge({}, { prune: 1000 })
+  assert.deepEqual(
+    (await readFile(path, 'utf8')).match(/^(?:no)?prune=.*$/gm),
+    ['prune=1000'],
+  )
 })
 
 test('enabling pruning writes an explicit transaction index override', async (t) => {
