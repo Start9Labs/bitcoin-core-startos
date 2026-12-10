@@ -1,5 +1,5 @@
 import { sdk } from '../sdk'
-import { bitcoinConfFile } from '../fileModels/bitcoin.conf'
+import { bitcoinConfFile, rpcProxied } from '../fileModels/bitcoin.conf'
 import {
   bitcoinCliArgs,
   bitcoinMounts,
@@ -163,7 +163,7 @@ export const assumeutxo = sdk.Action.withInput(
         const headersDeadline = Date.now() + 6 * 60 * 60 * 1000
         do {
           const getBlockHeaderRes = await assumeutxoSubc.exec([
-            ...bitcoinCliArgs({ prune: !!conf.prune }),
+            ...bitcoinCliArgs({ prune: rpcProxied(conf) }),
             'getblockheader',
             block_840_000,
           ])
@@ -180,7 +180,7 @@ export const assumeutxo = sdk.Action.withInput(
 
         await assumeutxoSubc.execFail(
           [
-            ...bitcoinCliArgs({ prune: !!conf.prune }),
+            ...bitcoinCliArgs({ prune: rpcProxied(conf) }),
             '-rpcclienttimeout=0',
             'loadtxoutset',
             `${rootDir}/${snapshotTempFile}`,
