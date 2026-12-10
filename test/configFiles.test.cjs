@@ -25,6 +25,7 @@ const {
   fullConfigSpec,
 } = require('../startos/fileModels/bitcoin.conf.ts')
 const { i2pdConfFile } = require('../startos/fileModels/i2pd.conf.ts')
+const { effectivePrune, reportedPrune } = require('../startos/utils.ts')
 
 for (const setting of ['connect=', 'connect=0', 'noconnect=1', 'noconnect=']) {
   test(`${setting} disables automatic peers across unrelated writes`, async (t) => {
@@ -455,3 +456,17 @@ for (const [input, password = input] of [
     assert.deepEqual((await conf.read().once()).i2pcontrol, settings)
   })
 }
+
+test('the node’s reported pruning applies while the main file is unchanged', () => {
+  const pruned = { pruned: true, automatic_pruning: true }
+  assert.equal(reportedPrune({ pruned: false }), 0)
+  assert.equal(
+    reportedPrune({ ...pruned, prune_target_size: 550 * 2 ** 20 }),
+    550,
+  )
+  assert.equal(reportedPrune({ pruned: true, automatic_pruning: false }), 1)
+
+  assert.equal(effectivePrune(0, null), 0)
+  assert.equal(effectivePrune(0, { conf: 0, node: 550 }), 550)
+  assert.equal(effectivePrune(1000, { conf: 0, node: 550 }), 1000)
+})
