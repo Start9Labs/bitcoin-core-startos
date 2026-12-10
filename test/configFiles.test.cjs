@@ -125,6 +125,19 @@ for (const [settings, key, value, lines] of [
   ['prune=550\nnoprune=1\n', 'prune', null, ['noprune=1']],
   ['nomaxmempool=0\nmaxmempool=300\n', 'maxmempool', 1, ['maxmempool=1']],
   ['norpcthreads=0\nrpcthreads=16\n', 'rpcthreads', 1, ['rpcthreads=1']],
+  ['rpcthreads=2\nrpcthreads=16\n', 'rpcthreads', 2, ['rpcthreads=2']],
+  [
+    'minrelaytxfee=0.00000001\nminrelaytxfee=0.00001\n',
+    'minrelaytxfee',
+    0.00000001,
+    ['minrelaytxfee=0.00000001'],
+  ],
+  [
+    'maxuploadtarget=25m\nmaxuploadtarget=100\n',
+    'maxuploadtarget',
+    undefined,
+    ['maxuploadtarget=25m'],
+  ],
   ['prune=0\nprune=1000\n', 'prune', 0, ['prune=0']],
   ['noprune=0\nprune=550\n', 'prune', 1, ['prune=1']],
   ['prune=2\n', 'prune', 550, ['prune=550']],
@@ -165,6 +178,21 @@ test('editing a negated number replaces the negation', async (t) => {
 
   const text = await readFile(path, 'utf8')
   assert.deepEqual(text.match(/^(?:no)?maxmempool=.*$/gm), ['maxmempool=300'])
+})
+
+test('a number in MiB replaces a suffixed upload target', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(path, 'maxuploadtarget=25m\nmaxuploadtarget=100\n')
+
+  await conf.merge({}, { maxuploadtarget: 200 })
+
+  const text = await readFile(path, 'utf8')
+  assert.deepEqual(text.match(/^maxuploadtarget=.*$/gm), [
+    'maxuploadtarget=200',
+  ])
 })
 
 test('setting prune to zero overrides an included target after a negation', async (t) => {
