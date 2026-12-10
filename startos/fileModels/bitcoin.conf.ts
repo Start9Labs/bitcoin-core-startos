@@ -396,7 +396,7 @@ export const fullConfigSpec = sdk.InputSpec.of({
     return {
       name: i18n('Pruning'),
       description: i18n(
-        'Set the maximum size of the blockchain you wish to store on disk. Set to 0 to store the entire blockchain (full archival).',
+        'Set the maximum size of the blockchain to store on disk. On larger disks, 0 keeps all blocks and 1 enables manual pruning via RPC.',
       ),
       warning: i18n(
         'If your node is already pruned increasing this value will require re-syncing your node. Switching from a full archival node to pruned will disable txindex (if enabled)',
