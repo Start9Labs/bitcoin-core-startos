@@ -1,7 +1,13 @@
 import { sdk } from '../sdk'
 import { bitcoinConfFile } from '../fileModels/bitcoin.conf'
-import { bitcoinCliArgs, bitcoinMounts, rootDir } from '../utils'
+import {
+  bitcoinCliArgs,
+  bitcoinMounts,
+  rootDir,
+  snapshotDownloadSubpath,
+} from '../utils'
 import * as fs from 'fs/promises'
+import { dirname } from 'node:path'
 import { SubContainer } from '@start9labs/start-sdk'
 import { manifest } from '../manifest'
 import { storeJson } from '../fileModels/store.json'
@@ -9,7 +15,8 @@ import { i18n } from '../i18n'
 
 const { Value } = sdk
 
-export const snapshotTempFile = `/tmp/snap/snapshot`
+export const snapshotTempFile = `/${snapshotDownloadSubpath}`
+const snapshotPath = `${rootDir}${snapshotTempFile}`
 const block_840_000 =
   '0000000000000000000320283a032748cef8227873ff4872689bf23f1cda83a5'
 // The largest snapshot this Core accepts is height 880,000's, at 10,449,923,529 bytes.
@@ -82,26 +89,20 @@ export const assumeutxo = sdk.Action.withInput(
     assumeutxoSubc = await sdk.SubContainer.eager(
       effects,
       { imageId: 'bitcoind' },
-      bitcoinMounts.mountVolume({
-        volume: sdk.volumes.main,
-        subpath: 'tmp',
-        mountpoint: '/tmp',
-        readonly: false,
-      }),
+      bitcoinMounts,
       'assumeutxo',
     )
 
     assumeutxoPromise = (async () => {
-      const rootfs = await assumeutxoSubc.rootfs
+      const downloadFile = `${await assumeutxoSubc.rootfs}${snapshotPath}`
+      const downloadDir = dirname(downloadFile)
 
       try {
         const conf = (await bitcoinConfFile.read().once())!
-        await fs.mkdir(`${rootfs}/tmp/snap`, { recursive: true })
-        await fs.rm(`${rootfs}${snapshotTempFile}`, {
-          force: true,
-        })
+        await fs.mkdir(downloadDir, { recursive: true })
+        await fs.rm(downloadFile, { force: true })
 
-        const { bavail, bsize } = await fs.statfs(`${rootfs}/tmp/snap`)
+        const { bavail, bsize } = await fs.statfs(downloadDir)
         if (bavail * bsize < maxSnapshotBytes)
           throw new Error(
             `not enough free disk space: the download needs ${maxSnapshotBytes / 1024 ** 3} GiB free, and ${(
@@ -113,7 +114,7 @@ export const assumeutxo = sdk.Action.withInput(
         // All attempts share the file-size cap; curl retries and URL globs reset --max-filesize.
         for (let attempt = 1; ; attempt++) {
           const have = await fs
-            .stat(`${rootfs}${snapshotTempFile}`)
+            .stat(downloadFile)
             .then((s) => s.size)
             .catch(() => 0)
           if (have >= maxSnapshotBytes)
@@ -140,7 +141,7 @@ export const assumeutxo = sdk.Action.withInput(
               '--continue-at',
               '-',
               '-o',
-              snapshotTempFile,
+              snapshotPath,
               input.snapshotUrl.trim(),
             ],
             { timeout: null },
@@ -177,7 +178,7 @@ export const assumeutxo = sdk.Action.withInput(
             ...bitcoinCliArgs({ prune: !!conf.prune }),
             '-rpcclienttimeout=0',
             'loadtxoutset',
-            `${rootDir}/${snapshotTempFile}`,
+            snapshotPath,
           ],
           { timeout: null },
         )
@@ -193,11 +194,7 @@ export const assumeutxo = sdk.Action.withInput(
           ),
         })
       } finally {
-        // loadtxoutset consumes the snapshot, and a failed attempt re-downloads
-        // from scratch, so nothing here is worth the disk it occupies.
-        await fs
-          .rm(`${rootfs}/tmp/snap`, { recursive: true, force: true })
-          .catch(console.error)
+        await fs.rm(downloadFile, { force: true }).catch(console.error)
         await assumeutxoSubc.destroy()
         assumeutxoSubc = null
         assumeutxoPromise = null
