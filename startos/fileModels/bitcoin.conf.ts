@@ -853,8 +853,7 @@ function formToFile(
     bytespersigop: bytespersigop ?? undefined,
 
     // RPC
-    rpcbind: prune ? rpcbindPruned : rpcbind,
-    rpcallowip: prune ? rpcallowipPruned : rpcallowip,
+    ...rpcBinding(rpcProxied({ raw })),
 
     // Wallet
     disablewallet: wallet?.enable == null ? undefined : !wallet.enable,
@@ -954,6 +953,16 @@ function fromBitcoinConf(text: string) {
   }
   return conf
 }
+
+/** The RPC bind for a pruned or archival node; main is its only writer. */
+export const rpcBinding = (pruned: boolean) =>
+  pruned
+    ? ({ rpcbind: rpcbindPruned, rpcallowip: rpcallowipPruned } as const)
+    : ({ rpcbind, rpcallowip } as const)
+
+/** Whether bitcoind leaves the RPC port to the proxy. */
+export const rpcProxied = (conf: { raw?: { rpcbind?: string } } | null) =>
+  conf?.raw?.rpcbind === rpcbindPruned
 
 export const bitcoinConfFile = FileHelper.string(
   {
