@@ -27,6 +27,7 @@ const {
   i2pdConfFile,
   readI2pControlPassword,
 } = require('../startos/fileModels/i2pd.conf.ts')
+const { effectivePrune, reportedPrune } = require('../startos/utils.ts')
 
 for (const setting of ['connect=', 'connect=0', 'noconnect=1', 'noconnect=']) {
   test(`${setting} disables automatic peers across unrelated writes`, async (t) => {
@@ -473,4 +474,18 @@ test('I2PControl reads a hand-written password up to the comment', () => {
     '[http]\npassword=not-this\n[i2pcontrol] # health probe\npassword = value=1  # comment\n'
   assert.equal(readI2pControlPassword(text), 'value=1')
   assert.equal(readI2pControlPassword('i2pcontrol.password=\n'), '')
+})
+
+test('the node’s reported pruning applies while the main file is unchanged', () => {
+  const pruned = { pruned: true, automatic_pruning: true }
+  assert.equal(reportedPrune({ pruned: false }), 0)
+  assert.equal(
+    reportedPrune({ ...pruned, prune_target_size: 550 * 2 ** 20 }),
+    550,
+  )
+  assert.equal(reportedPrune({ pruned: true, automatic_pruning: false }), 1)
+
+  assert.equal(effectivePrune(0, null), 0)
+  assert.equal(effectivePrune(0, { conf: 0, node: 550 }), 550)
+  assert.equal(effectivePrune(1000, { conf: 0, node: 550 }), 1000)
 })

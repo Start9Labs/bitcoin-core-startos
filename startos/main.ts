@@ -12,6 +12,7 @@ import {
   bitcoinCliArgs,
   bitcoinMounts,
   ChainTip,
+  effectivePrune,
   GetBlockchainInfo,
   GetChainstates,
   GetNetworkInfo,
@@ -25,6 +26,7 @@ import {
   rpcCookieName,
   rpcPruneName,
   rpcVolumeId,
+  reportedPrune,
 } from './utils'
 import { cleanOldChainstates } from './walletLayout'
 
@@ -144,6 +146,23 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const bitcoinConf = await bitcoinConfFile.read().const(effects)
   if (!bitcoinConf) {
     throw new Error('No bitcoin.conf')
+  }
+  const confPrune = bitcoinConf.prune ?? 0
+  const prune =
+    (await storeJson
+      .read((s) => effectivePrune(confPrune, s.observedPrune))
+      .const(effects)) ?? confPrune
+  let observedPrune = store.observedPrune
+  const observePrune = async (info: GetBlockchainInfo) => {
+    const node = reportedPrune(info)
+    if (observedPrune?.conf === confPrune && observedPrune.node === node) return
+    observedPrune = { conf: confPrune, node }
+    // A changed effective `prune` restarts main through the watch above.
+    await storeJson.merge(
+      effects,
+      { observedPrune },
+      { allowWriteAfterConst: true },
+    )
   }
 
   // get i2pd.conf and watch for changes
@@ -374,7 +393,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
             await readFile(`${bitcoindSub.rootfs}${rpcCookiePath}`, 'utf8'),
             0o600,
           )
-          await publish(rpcPruneName, String(bitcoinConf.prune ?? 0))
+          await publish(rpcPruneName, String(prune))
           return null
         },
       },
@@ -395,6 +414,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           if ('health' in res) return res.health
 
           const info = res.value
+          await observePrune(info)
           const syncing = {
             message: i18n('Syncing blocks...${percentage}%', {
               percentage: (info.verificationprogress * 100).toFixed(2),
@@ -833,7 +853,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         // fetch_blocks, so this global switch is what grants them on-demand
         // fetching of pruned blocks over p2p. Off, the proxy forwards every
         // getblock straight to bitcoind; on, it re-renders verbosity 1 itself.
-        default_fetch_blocks: !!bitcoinConf.prune,
+        default_fetch_blocks: !!prune,
         // Unset, the proxy asks every eligible peer for the same block at once
         // and keeps the first valid answer — N copies of every fetch.
         max_peer_concurrency: 3,

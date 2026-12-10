@@ -167,6 +167,28 @@ export type ChainTip = {
     | 'unknown'
 }
 
+/** bitcoind's `prune` setting as getblockchaininfo reports it, in MiB. */
+export const reportedPrune = (
+  info: Pick<
+    GetBlockchainInfo,
+    'pruned' | 'automatic_pruning' | 'prune_target_size'
+  >,
+) =>
+  !info.pruned
+    ? 0
+    : info.automatic_pruning && info.prune_target_size
+      ? Math.round(info.prune_target_size / 2 ** 20)
+      : 1
+
+/**
+ * The `prune` bitcoind runs with: its last report under this main-file value,
+ * else the main file's. An included file can set what the main file does not.
+ */
+export const effectivePrune = (
+  confPrune: number,
+  observed: { conf: number; node: number } | null,
+) => (observed?.conf === confPrune ? observed.node : confPrune)
+
 export type GetChainstates = {
   headers: number
   chainstates: {
