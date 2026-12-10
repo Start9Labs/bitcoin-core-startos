@@ -112,6 +112,12 @@ for (const [settings, key, value, lines] of [
     42,
     ['datacarriersize=42'],
   ],
+  [
+    'datacarriersize=\ndatacarriersize=83\n',
+    'datacarriersize',
+    0,
+    ['datacarriersize=0'],
+  ],
   ['maxmempool=50\nmaxmempool=300\n', 'maxmempool', 50, ['maxmempool=50']],
   [
     'maxmempool=50\nnomaxmempool=1\nmaxmempool=300\nmaxmempool=200\n',
@@ -129,6 +135,7 @@ for (const [settings, key, value, lines] of [
   ['nomaxmempool=0\nmaxmempool=300\n', 'maxmempool', 1, ['maxmempool=1']],
   ['norpcthreads=0\nrpcthreads=16\n', 'rpcthreads', 1, ['rpcthreads=1']],
   ['rpcthreads=2\nrpcthreads=16\n', 'rpcthreads', 2, ['rpcthreads=2']],
+  ['rpcthreads=8.5\nrpcthreads=16\n', 'rpcthreads', 8, ['rpcthreads=8']],
   [
     'minrelaytxfee=0.00000001\nminrelaytxfee=0.00001\n',
     'minrelaytxfee',
@@ -143,6 +150,7 @@ for (const [settings, key, value, lines] of [
   ],
   ['prune=0\nprune=1000\n', 'prune', 0, ['prune=0']],
   ['noprune=0\nprune=550\n', 'prune', 1, ['prune=1']],
+  ['prune=1e3\nprune=0\n', 'prune', 1, ['prune=1']],
   ['prune=2\n', 'prune', 550, ['prune=550']],
 ]) {
   test(`round-trips numeric settings (${JSON.stringify(settings)})`, async (t) => {
@@ -214,9 +222,10 @@ test('saving an archival prefill preserves the included pruning target', async (
   assert.deepEqual(text.match(/^(?:no)?prune=.*$/gm), ['noprune=1'])
 
   await conf.merge({}, { prune: 1000 })
-  assert.deepEqual((await readFile(path, 'utf8')).match(/^(?:no)?prune=.*$/gm), [
-    'prune=1000',
-  ])
+  assert.deepEqual(
+    (await readFile(path, 'utf8')).match(/^(?:no)?prune=.*$/gm),
+    ['prune=1000'],
+  )
 })
 
 test('the package RPC limit does not override an included limit after negation', async (t) => {
