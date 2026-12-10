@@ -61,6 +61,8 @@ export const rpcallowip = '0.0.0.0/0'
 
 export const rootDir = '/root/.bitcoin'
 export const rpccookiefile = '.cookie'
+/** Datadir-relative file for the disposable snapshot download. */
+export const snapshotDownloadSubpath = 'tmp/snap/snapshot'
 
 /** The volume dependents mount read-only for RPC, holding copies bitcoind never touches — mount the volume, never a file in it, which each start replaces. */
 export const rpcVolumeId = 'public'
