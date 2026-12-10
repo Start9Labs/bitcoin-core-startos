@@ -1,5 +1,11 @@
 import { sdk } from '../sdk'
-import { bitcoinCliArgs, bitcoinMounts, rootDir } from '../utils'
+import {
+  bitcoinCliArgs,
+  bitcoinMounts,
+  rootDir,
+  snapshotDownloadDir,
+  snapshotDownloadMount,
+} from '../utils'
 import * as fs from 'fs/promises'
 import { SubContainer } from '@start9labs/start-sdk'
 import { manifest } from '../manifest'
@@ -8,7 +14,7 @@ import { i18n } from '../i18n'
 
 const { Value } = sdk
 
-export const snapshotTempFile = `/tmp/snap/snapshot`
+export const snapshotTempFile = `/${snapshotDownloadDir}/snapshot`
 const block_840_000 =
   '0000000000000000000320283a032748cef8227873ff4872689bf23f1cda83a5'
 // The largest snapshot this Core accepts is height 880,000's, at 10,449,923,529 bytes.
@@ -83,8 +89,8 @@ export const assumeutxo = sdk.Action.withInput(
       { imageId: 'bitcoind' },
       bitcoinMounts.mountVolume({
         volume: sdk.volumes.main,
-        subpath: 'tmp',
-        mountpoint: '/tmp',
+        subpath: snapshotDownloadMount,
+        mountpoint: `/${snapshotDownloadMount}`,
         readonly: false,
       }),
       'assumeutxo',
@@ -92,14 +98,15 @@ export const assumeutxo = sdk.Action.withInput(
 
     assumeutxoPromise = (async () => {
       const rootfs = await assumeutxoSubc.rootfs
+      const downloadDir = `${rootfs}/${snapshotDownloadDir}`
 
       try {
-        await fs.mkdir(`${rootfs}/tmp/snap`, { recursive: true })
+        await fs.mkdir(downloadDir, { recursive: true })
         await fs.rm(`${rootfs}${snapshotTempFile}`, {
           force: true,
         })
 
-        const { bavail, bsize } = await fs.statfs(`${rootfs}/tmp/snap`)
+        const { bavail, bsize } = await fs.statfs(downloadDir)
         if (bavail * bsize < maxSnapshotBytes)
           throw new Error(
             `not enough free disk space: the download needs ${maxSnapshotBytes / 1024 ** 3} GiB free, and ${(
@@ -191,10 +198,9 @@ export const assumeutxo = sdk.Action.withInput(
           ),
         })
       } finally {
-        // loadtxoutset consumes the snapshot, and a failed attempt re-downloads
-        // from scratch, so nothing here is worth the disk it occupies.
+        // loadtxoutset consumes the snapshot, and a failed attempt re-downloads from scratch.
         await fs
-          .rm(`${rootfs}/tmp/snap`, { recursive: true, force: true })
+          .rm(`${rootfs}${snapshotTempFile}`, { force: true })
           .catch(console.error)
         await assumeutxoSubc.destroy()
         assumeutxoSubc = null

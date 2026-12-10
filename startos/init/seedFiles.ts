@@ -1,3 +1,4 @@
+import { mkdir } from 'fs/promises'
 import {
   archivalMin,
   bitcoinConfFile,
@@ -10,15 +11,21 @@ import { i2pdConfFile } from '../fileModels/i2pd.conf'
 import { storeJson } from '../fileModels/store.json'
 import { sdk } from '../sdk'
 import { i2PSamAddress } from '../utils'
+import { walletDir } from '../walletLayout'
 
 export const seedFiles = sdk.setupOnInit(async (effects, kind) => {
   if (!kind) return
 
   // install, update, restore
-  await storeJson.merge(effects, {})
+  // A restore brings back no chainstate.
+  await storeJson.merge(
+    effects,
+    kind === 'restore' ? { fullySynced: false, snapshotInUse: false } : {},
+  )
   await i2pdConfFile.merge(effects, {})
 
   if (kind === 'install') {
+    await mkdir(sdk.volumes.main.subpath(walletDir), { recursive: true })
     await bitcoinConfFile.merge(effects, {
       zmqEnabled: true,
       blockfilters: { blockfilterindex: true },
