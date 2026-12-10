@@ -7,15 +7,15 @@ export const current = VersionInfo.of({
   version: '32.1:9',
   releaseNotes: {
     en_US:
-      'Stopping Bitcoin no longer waits for a running health check. An empty Connect list in Peer Settings turns off automatic outbound connections. The built-in I2P router now uses i2pd 3.0.',
+      'Stopping Bitcoin no longer waits for a running health check. An empty Connect list in Peer Settings turns off automatic outbound connections. The built-in I2P router now uses i2pd 3.0. Backups no longer include the temporary chainstate built from a UTXO snapshot.',
     es_ES:
-      'Detener Bitcoin ya no espera a una comprobación de estado en curso. Una lista vacía en el modo Conectar de los ajustes de pares desactiva las conexiones salientes automáticas. El enrutador I2P integrado ahora usa i2pd 3.0.',
+      'Detener Bitcoin ya no espera a una comprobación de estado en curso. Una lista vacía en el modo Conectar de los ajustes de pares desactiva las conexiones salientes automáticas. El enrutador I2P integrado ahora usa i2pd 3.0. Las copias de seguridad ya no incluyen el estado de cadena temporal creado a partir de una instantánea UTXO.',
     de_DE:
-      'Das Stoppen von Bitcoin wartet nicht mehr auf eine laufende Zustandsprüfung. Eine leere Liste im Modus Verbinden deaktiviert automatische ausgehende Verbindungen. Der integrierte I2P-Router verwendet jetzt i2pd 3.0.',
+      'Das Stoppen von Bitcoin wartet nicht mehr auf eine laufende Zustandsprüfung. Eine leere Liste im Modus Verbinden deaktiviert automatische ausgehende Verbindungen. Der integrierte I2P-Router verwendet jetzt i2pd 3.0. Sicherungen enthalten den temporären Chainstate aus einem UTXO-Snapshot nicht mehr.',
     pl_PL:
-      'Zatrzymanie Bitcoina nie czeka już na trwającą kontrolę stanu. Pusta lista w trybie Połącz wyłącza automatyczne połączenia wychodzące. Wbudowany router I2P korzysta teraz z i2pd 3.0.',
+      'Zatrzymanie Bitcoina nie czeka już na trwającą kontrolę stanu. Pusta lista w trybie Połącz wyłącza automatyczne połączenia wychodzące. Wbudowany router I2P korzysta teraz z i2pd 3.0. Kopie zapasowe nie obejmują już tymczasowego stanu łańcucha utworzonego z migawki UTXO.',
     fr_FR:
-      'L’arrêt de Bitcoin n’attend plus la fin d’un contrôle d’état en cours. Une liste vide en mode Connecter désactive les connexions sortantes automatiques. Le routeur I2P intégré utilise désormais i2pd 3.0.',
+      'L’arrêt de Bitcoin n’attend plus la fin d’un contrôle d’état en cours. Une liste vide en mode Connecter désactive les connexions sortantes automatiques. Le routeur I2P intégré utilise désormais i2pd 3.0. Les sauvegardes n’incluent plus l’état de chaîne temporaire créé à partir d’un instantané UTXO.',
   },
   migrations: {
     up: IMPOSSIBLE,
