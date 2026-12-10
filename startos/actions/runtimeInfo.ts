@@ -1,5 +1,5 @@
 import { T } from '@start9labs/start-sdk'
-import { bitcoinConfFile } from '../fileModels/bitcoin.conf'
+import { bitcoinConfFile, rpcProxied } from '../fileModels/bitcoin.conf'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
@@ -37,7 +37,7 @@ export const runtimeInfo = sdk.Action.withoutInput(
       'getnetworkinfo',
       async (subc) => {
         return await subc.execFail([
-          ...bitcoinCliArgs({ prune: !!conf.prune }),
+          ...bitcoinCliArgs({ prune: rpcProxied(conf) }),
           'getnetworkinfo',
         ])
       },
@@ -56,7 +56,7 @@ export const runtimeInfo = sdk.Action.withoutInput(
       'getblockchaininfo',
       async (subc) => {
         return await subc.execFail([
-          ...bitcoinCliArgs({ prune: !!conf.prune }),
+          ...bitcoinCliArgs({ prune: rpcProxied(conf) }),
           'getblockchaininfo',
         ])
       },

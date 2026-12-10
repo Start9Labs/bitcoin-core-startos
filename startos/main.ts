@@ -2,7 +2,11 @@ import { healthFns, TOML, utils } from '@start9labs/start-sdk'
 import { access, readFile, rename, rm, writeFile } from 'fs/promises'
 import { request } from 'node:https'
 import { socksHostId, socksPort } from 'tor-startos/startos/utils'
-import { bitcoinConfFile } from './fileModels/bitcoin.conf'
+import {
+  bitcoinConfFile,
+  rpcBinding,
+  rpcProxied,
+} from './fileModels/bitcoin.conf'
 import { i2pdConfFile } from './fileModels/i2pd.conf'
 import { storeJson } from './fileModels/store.json'
 import { i18n } from './i18n'
@@ -12,6 +16,7 @@ import {
   bitcoinCliArgs,
   bitcoinMounts,
   ChainTip,
+  effectivePrune,
   GetBlockchainInfo,
   GetChainstates,
   GetNetworkInfo,
@@ -24,6 +29,7 @@ import {
   rpcCookieName,
   rpcPruneName,
   rpcVolumeId,
+  reportedPrune,
 } from './utils'
 
 // JSON-RPC helper for i2pd's I2PControl API (uses self-signed cert)
@@ -141,10 +147,38 @@ export const main = sdk.setupMain(async ({ effects }) => {
   if (!store) {
     throw new Error('No store')
   }
+  // Written before the watch below, so it restarts nothing.
+  const startConf = await bitcoinConfFile.read().once()
+  if (startConf) {
+    await bitcoinConfFile.merge(effects, {
+      raw: rpcBinding(
+        !!effectivePrune(startConf.prune ?? 0, store.observedPrune),
+      ),
+    })
+  }
+
   // get bitcoin.conf and watch for changes
   const bitcoinConf = await bitcoinConfFile.read().const(effects)
   if (!bitcoinConf) {
     throw new Error('No bitcoin.conf')
+  }
+  const proxied = rpcProxied(bitcoinConf)
+  const confPrune = bitcoinConf.prune ?? 0
+  const prune =
+    (await storeJson
+      .read((s) => effectivePrune(confPrune, s.observedPrune))
+      .const(effects)) ?? confPrune
+  let observedPrune = store.observedPrune
+  const observePrune = async (info: GetBlockchainInfo) => {
+    const node = reportedPrune(info)
+    if (observedPrune?.conf === confPrune && observedPrune.node === node) return
+    observedPrune = { conf: confPrune, node }
+    // A changed effective `prune` restarts main through the watch above.
+    await storeJson.merge(
+      effects,
+      { observedPrune },
+      { allowWriteAfterConst: true },
+    )
   }
 
   // get i2pd.conf and watch for changes
@@ -223,7 +257,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     try {
       const res = await bitcoindSub.exec(
         [
-          ...bitcoinCliArgs({ prune: !!bitcoinConf.prune }),
+          ...bitcoinCliArgs({ prune: proxied }),
           '-rpcconnect=127.0.0.1',
           ...cmd,
         ],
@@ -334,7 +368,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
           return sdk.healthCheck.checkPortListening(
             effects,
-            bitcoinConf.prune ? rpcPortPruned : rpcPort,
+            proxied ? rpcPortPruned : rpcPort,
             {
               successMessage: i18n('The Bitcoin RPC Interface is ready'),
               errorMessage: i18n('The Bitcoin RPC Interface is not ready'),
@@ -378,7 +412,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
             await readFile(`${bitcoindSub.rootfs}${rpcCookiePath}`, 'utf8'),
             0o600,
           )
-          await publish(rpcPruneName, String(bitcoinConf.prune ?? 0))
+          await publish(rpcPruneName, String(prune))
           return null
         },
       },
@@ -399,6 +433,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           if ('health' in res) return res.health
 
           const info = res.value
+          await observePrune(info)
           const syncing = {
             message: i18n('Syncing blocks...${percentage}%', {
               percentage: (info.verificationprogress * 100).toFixed(2),
@@ -811,7 +846,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
   // RPC proxy (conditional, enabled when pruning)
   return withClearnet.addDaemon('proxy', async () => {
-    if (!bitcoinConf.prune) return null
+    if (!proxied) return null
 
     const subcontainer = await sdk.SubContainer.eager(
       effects,
