@@ -99,6 +99,59 @@ test('a final scalar negation survives an unrelated merge but not an edit', asyn
   assert.deepEqual(text.match(/^(?:no)?blocksonly=.*$/gm), ['blocksonly=1'])
 })
 
+for (const [settings, key, value, lines] of [
+  [
+    'datacarriersize=42\ndatacarriersize=83\n',
+    'datacarriersize',
+    42,
+    ['datacarriersize=42'],
+  ],
+  ['maxmempool=50\nmaxmempool=300\n', 'maxmempool', 50, ['maxmempool=50']],
+  [
+    'maxmempool=50\nnomaxmempool=1\nmaxmempool=300\nmaxmempool=200\n',
+    'maxmempool',
+    300,
+    ['maxmempool=300'],
+  ],
+  [
+    'maxmempool=50\nnomaxmempool=1\n',
+    'maxmempool',
+    undefined,
+    ['nomaxmempool=1'],
+  ],
+  ['prune=550\nnoprune=1\n', 'prune', 0, ['noprune=1']],
+  ['nomaxmempool=0\nmaxmempool=300\n', 'maxmempool', 1, ['maxmempool=1']],
+  ['prune=0\nprune=1000\n', 'prune', 0, ['prune=0']],
+]) {
+  test(`the first number after the last negation is kept (${JSON.stringify(settings)})`, async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    const path = join(dir, 'bitcoin.conf')
+    const conf = bitcoinConfFile.withPath(path)
+    await writeFile(path, settings)
+
+    assert.equal((await conf.read().once())[key], value)
+    await conf.merge({}, { dbcache: 512 })
+
+    const text = await readFile(path, 'utf8')
+    const pattern = new RegExp(`^(?:no)?${key}=.*$`, 'gm')
+    assert.deepEqual(text.match(pattern) ?? [], lines)
+  })
+}
+
+test('editing a negated number replaces the negation', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(path, 'maxmempool=50\nnomaxmempool=1\n')
+
+  await conf.merge({}, { maxmempool: 300 })
+
+  const text = await readFile(path, 'utf8')
+  assert.deepEqual(text.match(/^(?:no)?maxmempool=.*$/gm), ['maxmempool=300'])
+})
+
 test('enabling pruning writes an explicit transaction index override', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
   t.after(() => rm(dir, { recursive: true, force: true }))

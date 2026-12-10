@@ -114,7 +114,7 @@ Three values are coerced rather than enforced: a `prune` target between 1 and th
 
 **An empty Connect list disables automatic outbound connections.** File writes preserve that restriction as `noconnect=1`, which older package revisions can read. A blank `connect=` or `connect=0` also reads as an empty Connect list. An empty Add Node list does not restrict automatic connections. Hand-written `addnode=` lines stay beside an existing Connect configuration, including `noconnect=1`.
 
-Modeled booleans and `blockfilterindex` in this file’s default section use Core’s first effective value after the last negation. An unrelated save keeps a final negation so a later `includeconf` value can still apply. Pruning writes an explicit `txindex=0` instead.
+Modeled booleans, numbers and `blockfilterindex` in this file’s default section use Core’s first effective value after the last negation. A form shows a negated number as unset. An unrelated save keeps a final negation so a later `includeconf` value can still apply. Pruning writes an explicit `txindex=0` instead.
 
 An unrelated save preserves the block filter index’s all-types or named-filter mode. It leaves `blockfilterindex` and `disablewallet` unset when absent from the main file, so an included assignment can still apply.
 

@@ -33,8 +33,9 @@ const iniStringArray = z
 
 const iniNumber = z
   .union([
-    z.array(z.string()).transform((a) => Number(a.at(-1))),
     z.string().transform(Number),
+    // Core reads a double negation as 1. A negation reads as unset.
+    z.literal(true).transform(Number),
     z.number(),
   ])
   .pipe(z.number())
@@ -52,6 +53,9 @@ const iniBoolean = z
   ])
   .optional()
   .catch(undefined)
+
+export const minPrune = 550
+export const minConnections = 40
 
 const coreScalarShape = {
   persistmempool: iniBoolean,
@@ -76,10 +80,24 @@ const coreScalarShape = {
     .catch(undefined),
   peerblockfilters: iniBoolean,
   natpmp: iniBoolean,
+  rpcservertimeout: iniNumber,
+  rpcthreads: iniNumber,
+  rpcworkqueue: iniNumber,
+  maxmempool: iniNumber,
+  mempoolexpiry: iniNumber,
+  datacarriersize: iniNumber,
+  minrelaytxfee: iniNumber,
+  bytespersigop: iniNumber,
+  discardfee: iniNumber,
+  dbcache: iniNumber,
+  dbbatchsize: iniNumber,
+  blockreconstructionextratxn: iniNumber,
+  maxuploadtarget: iniNumber,
+  maxconnections: iniNumber.transform((v) =>
+    v !== undefined && v < minConnections ? minConnections : v,
+  ),
+  prune: iniNumber.transform((v = 0) => (v > 0 && v < minPrune ? minPrune : v)),
 }
-
-export const minPrune = 550
-export const minConnections = 40
 
 const validNets = ['ipv4', 'ipv6', 'onion', 'i2p'] as const
 const onlyNetOption = z.enum(validNets)
@@ -115,16 +133,6 @@ export const shape = z.looseObject({
 
   // RPC
   rpcauth: iniStringArray,
-  rpcservertimeout: iniNumber,
-  rpcthreads: iniNumber,
-  rpcworkqueue: iniNumber,
-
-  // Mempool
-  maxmempool: iniNumber,
-  mempoolexpiry: iniNumber,
-  datacarriersize: iniNumber,
-  minrelaytxfee: iniNumber,
-  bytespersigop: iniNumber,
 
   // Peers
   // Deliberately not onlyNetOption: there is no safe default for this field,
@@ -135,20 +143,7 @@ export const shape = z.looseObject({
   whitelist: iniStringArray,
   connect: iniStringArray,
   addnode: iniStringArray,
-  maxconnections: z
-    .union([
-      z.array(z.string()).transform((a) => Number(a.at(-1))),
-      z.string().transform(Number),
-      z.number(),
-    ])
-    .pipe(z.number())
-    .transform((v) => (v < minConnections ? minConnections : v))
-    .optional()
-    .catch(undefined),
   i2psam: z.literal(i2PSamAddress).optional().catch(undefined),
-
-  // Wallet
-  discardfee: iniNumber,
 
   // ZMQ
   zmqpubrawblock: iniString,
@@ -158,25 +153,12 @@ export const shape = z.looseObject({
   zmqpubsequence: iniString,
 
   // Performance Tuning
-  dbcache: iniNumber,
-  dbbatchsize: iniNumber,
-  blockreconstructionextratxn: iniNumber,
   assumevalid: iniString,
 
   // Other
   blocknotify: iniString.transform((value) => value || undefined),
-  prune: z
-    .union([
-      z.array(z.string()).transform((a) => Number(a.at(-1))),
-      z.string().transform(Number),
-      z.number(),
-    ])
-    .pipe(z.number())
-    .transform((v) => (v > 0 && v < minPrune ? minPrune : v))
-    .catch(0),
   // Must-be-absent: this build logs "Ignoring unknown configuration value" for it on every start.
   consensusrules: z.undefined().optional().catch(undefined),
-  maxuploadtarget: iniNumber,
   ...coreScalarShape,
 })
 
@@ -933,11 +915,11 @@ export const bitcoinConfFile = FileHelper.string(
     onRead: (text: string) => fileToForm(shape.parse(fromBitcoinConf(text))),
     onWrite: (form) => {
       const conf = formToFile(form)
-      for (const name of Object.keys(coreScalarShape)) {
+      for (const [name, schema] of Object.entries(coreScalarShape)) {
         const negated = `no${name}`
         if (conf[negated] !== '1') continue
         // A later includeconf assignment can override a negation.
-        if (conf[name] === false) delete conf[name]
+        if (conf[name] === schema.parse(false)) delete conf[name]
         else delete conf[negated]
       }
       return writeVerbatimConf(stringifyPrimitives(conf))
