@@ -77,7 +77,7 @@ If you publish the **Peer** interface through StartTunnel to keep your home IP p
 
 ## Limitations
 
-- **Blockchain data is not backed up.** Backups cover `bitcoin.conf`, `store.json`, wallets, and `peers.dat` — block and chainstate data re-sync after a restore.
+- **Backups keep settings, wallets, and peers, not blockchain data.** They also omit the snapshot download, debug log, and saved mempool. Bitcoin syncs again after a restore; use **Download UTXO Snapshot** to shorten that sync.
 - **Shutdown can take up to 5 minutes** while the database flushes; let it finish rather than force-stopping.
 - **No IPC on this version** — Bitcoin Core's experimental multiprocess IPC socket isn't available here; run the 31.x package if you need it.
 - **Some i2pd tuning isn't in the UI** (log level, bandwidth class, transit limits, web console) — edit `i2pd.conf` directly if you need to change those. The I2P health check uses the I2PControl port and password in that file. Disabling I2PControl turns off the check without stopping the router.
