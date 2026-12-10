@@ -100,7 +100,7 @@ Three models, and ownership is decided per key rather than per file: some keys a
 
 These are starting points, not assertions: nothing re-imposes them, so changing one in the config forms sticks. The two sync-boost values are the exception, and they are removed rather than re-asserted — see below.
 
-**Defaulted on every write**: `rpcmaxconnections` is written as 64 (upstream: 16) whenever the package writes the file without one, so an update brings an existing install to 64 as well; a value set in RPC Settings sticks. bitcoind stops accepting RPC and REST clients at this limit, and idle keep-alive connections hold their slots until `rpcservertimeout`, so a dependent that pools connections — Electrs keeps one per CPU thread — can otherwise lock out every other client, the health checks included, with nothing logged.
+**Defaulted on every write**: `rpcmaxconnections` is written as 64 (upstream: 16) when the main file supplies neither a limit nor a negation, so an update brings an unconfigured install to 64 as well; a value set in RPC Settings sticks. bitcoind stops accepting RPC and REST clients at this limit, and idle keep-alive connections hold their slots until `rpcservertimeout`, so a dependent that pools connections — Electrs keeps one per CPU thread — can otherwise lock out every other client, the health checks included, with nothing logged.
 
 **Derived**: `externalip` is written by `watchHosts` from the addresses actually published on the peer interface — onion addresses contributed by the Tor plugin, plus public IPv4 — and re-asserted whenever that list changes. Editing it by hand does not stick.
 
@@ -116,7 +116,7 @@ Three values are coerced rather than enforced: a `prune` target above 1 and belo
 
 In the default section, a negating `noconnect` discards earlier `connect` targets, not later ones. Core treats `noconnect=0` as a target, not a negation. The file model preserves that hidden target while the visible Connect list is unchanged.
 
-Modeled booleans, numbers and `blockfilterindex` in this file’s default section use Core’s first effective value after the last negation. Form limits on numbers apply to edits, not file reads. The file model treats a final numeric negation as unset. An unrelated save keeps a final negation so a later `includeconf` value can still apply; assigning a number, including `prune=0`, replaces it. Pruning writes an explicit `txindex=0` instead. A suffixed `maxuploadtarget` stays in the file until Other Settings supplies a value in MiB.
+Modeled booleans, numbers and `blockfilterindex` in this file’s default section use Core’s first effective value after the last negation. Form limits on numbers apply to edits, not file reads. A final numeric negation prefills as unset, except `noprune`, which prefills as `0`. An unrelated save keeps a final negation so a later `includeconf` value can still apply. Entering a different number replaces the negation; saving `0` over `noprune` does not turn off pruning configured in an included file. Pruning writes an explicit `txindex=0` instead. A suffixed `maxuploadtarget` stays in the file until Other Settings supplies a value in MiB.
 
 An unrelated save preserves the block filter index’s all-types or named-filter mode. It leaves `blockfilterindex` and `disablewallet` unset when absent from the main file, so an included assignment can still apply.
 

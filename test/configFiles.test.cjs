@@ -125,7 +125,7 @@ for (const [settings, key, value, lines] of [
     undefined,
     ['nomaxmempool=1'],
   ],
-  ['prune=550\nnoprune=1\n', 'prune', null, ['noprune=1']],
+  ['prune=550\nnoprune=1\n', 'prune', 0, ['noprune=1']],
   ['nomaxmempool=0\nmaxmempool=300\n', 'maxmempool', 1, ['maxmempool=1']],
   ['norpcthreads=0\nrpcthreads=16\n', 'rpcthreads', 1, ['rpcthreads=1']],
   ['rpcthreads=2\nrpcthreads=16\n', 'rpcthreads', 2, ['rpcthreads=2']],
@@ -198,7 +198,7 @@ test('a number in MiB replaces a suffixed upload target', async (t) => {
   ])
 })
 
-test('setting prune to zero overrides an included target after a negation', async (t) => {
+test('saving an archival prefill preserves the included pruning target', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const path = join(dir, 'bitcoin.conf')
@@ -206,12 +206,51 @@ test('setting prune to zero overrides an included target after a negation', asyn
   await writeFile(path, 'noprune=1\nincludeconf=other.conf\n')
   await writeFile(join(dir, 'other.conf'), 'prune=550\n')
 
-  await conf.merge({}, { prune: 0 })
+  const { prune } = await conf.read().once()
+  await conf.merge({}, { prune, dbcache: 512 })
 
   const text = await readFile(path, 'utf8')
   assert.match(text, /^includeconf=other\.conf$/m)
-  assert.deepEqual(text.match(/^(?:no)?prune=.*$/gm), ['prune=0'])
-  assert.equal((await conf.read().once()).prune, 0)
+  assert.deepEqual(text.match(/^(?:no)?prune=.*$/gm), ['noprune=1'])
+
+  await conf.merge({}, { prune: 1000 })
+  assert.deepEqual((await readFile(path, 'utf8')).match(/^(?:no)?prune=.*$/gm), [
+    'prune=1000',
+  ])
+})
+
+test('the package RPC limit does not override an included limit after negation', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(
+    path,
+    'rpcmaxconnections=64\nnorpcmaxconnections=1\nincludeconf=other.conf\n',
+  )
+  await writeFile(join(dir, 'other.conf'), 'rpcmaxconnections=48\n')
+
+  await conf.merge({}, { dbcache: 512 })
+  const text = await readFile(path, 'utf8')
+  const pattern = /^(?:no)?rpcmaxconnections=.*$/gm
+  assert.match(text, /^includeconf=other\.conf$/m)
+  assert.deepEqual(text.match(pattern), ['norpcmaxconnections=1'])
+
+  await conf.merge({}, { rpcmaxconnections: 32 })
+  assert.deepEqual((await readFile(path, 'utf8')).match(pattern), [
+    'rpcmaxconnections=32',
+  ])
+})
+
+test('an absent RPC connection limit receives the package default', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(path, '')
+
+  await conf.merge({}, { dbcache: 512 })
+  assert.match(await readFile(path, 'utf8'), /^rpcmaxconnections=64$/m)
 })
 
 test('enabling pruning writes an explicit transaction index override', async (t) => {
