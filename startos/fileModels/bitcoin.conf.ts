@@ -9,13 +9,20 @@ import {
   peerPortInternal,
   peerPortLocal,
   peerPortOnionLoopback,
-  readVerbatimIni,
   rpcallowip,
   rpcbind,
   rpccookiefile,
   writeVerbatimIni,
   zmqBundle,
 } from '../utils'
+import {
+  appendCoreConfigValue,
+  coreConfigBoolean,
+  coreConfigInteger,
+  coreConfigOption,
+  readVerbatimIni,
+  type CoreConfigValue,
+} from './bitcoinConfSyntax'
 
 // INI coercion helpers: INI parsing returns strings, with duplicate keys producing arrays.
 // Each uses .catch(undefined) to match the old optional(t) = t.optional().onMismatch(undefined)
@@ -42,15 +49,8 @@ const iniNumeric = (parse: (value: string) => number) =>
     .optional()
     .catch(undefined)
 
-// Core uses zero when an integer setting has no decimal prefix.
-const coreConfigInteger = (value: string) =>
-  Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1] ?? 0)
-
 const iniNumber = iniNumeric(Number)
 const iniInteger = iniNumeric(coreConfigInteger)
-
-const coreConfigBoolean = (value: string) =>
-  value === '' || !!coreConfigInteger(value)
 
 const iniBoolean = z
   .union([
@@ -947,18 +947,15 @@ function formToFile(input: BitcoinConf): z.infer<typeof shape> {
 function fromBitcoinConf(text: string) {
   const conf: Record<string, unknown> = Object.create(null)
   const sections: Record<string, Record<string, unknown>> = Object.create(null)
-  const settings = new Map<string, (string | true)[]>()
+  const settings = new Map<string, CoreConfigValue[]>()
   for (const { section, key, value } of readVerbatimIni(text)) {
-    const name = key.startsWith('no') ? key.slice(2) : key
+    const { name, negated } = coreConfigOption(key)
     if (
       section === null &&
       (name === 'connect' || Object.hasOwn(coreScalarShape, name))
     ) {
-      // Core treats double negation as the literal value "1".
-      const setting = name === key ? value : !coreConfigBoolean(value)
       const values = settings.get(name) ?? []
-      if (setting === false) values.length = 0
-      else values.push(setting)
+      appendCoreConfigValue(values, value, negated)
       settings.set(name, values)
       continue
     }
