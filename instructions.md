@@ -78,7 +78,7 @@ If you publish the **Peer** interface through StartTunnel to keep your home IP p
 
 ## Limitations
 
-- **Blockchain data is not backed up.** Backups cover `bitcoin.conf`, `store.json`, wallets, and `peers.dat` — block and chainstate data re-sync after a restore.
+- **Blockchain data is not backed up.** Backups cover `bitcoin.conf`, `store.json`, wallets, and `peers.dat` — block and chainstate data re-sync after a restore. If a backup stops because a wallet is under an excluded folder, move the wallet to a backed-up folder on the Bitcoin volume before retrying.
 - **Shutdown can take up to 5 minutes** while the database flushes; let it finish rather than force-stopping.
 - **IPC is experimental** — toggling it restarts Bitcoin Core, and it's intended for advanced integrations.
 - **Some i2pd tuning isn't in the UI** (log level, bandwidth class, transit limits, web console) — edit `i2pd.conf` directly if you need to change those.
