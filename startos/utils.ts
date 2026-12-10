@@ -1,3 +1,4 @@
+import type { VerbatimIniEntry } from './fileModels/bitcoinConfSyntax'
 import { T } from '@start9labs/start-sdk'
 import { rm } from 'fs/promises'
 import { sdk } from './sdk'
@@ -50,6 +51,10 @@ export const rpcallowipPruned = '127.0.0.1/32'
 
 export const rootDir = '/root/.bitcoin'
 export const rpccookiefile = '.cookie'
+
+export const snapshotDownloadMount = 'tmp'
+/** Backups omit this scratch subtree, not its siblings. */
+export const snapshotDownloadDir = `${snapshotDownloadMount}/snap`
 
 /** The volume dependents mount read-only for RPC, holding copies bitcoind never touches — mount the volume, never a file in it, which each start replaces. */
 export const rpcVolumeId = 'public'
@@ -180,35 +185,6 @@ export const zmqBundle = {
   zmqpubsequence: `tcp://[::]:${zmqPortTransaction}`,
 }
 
-const trimIniWhitespace = (s: string) =>
-  s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
-
-export type VerbatimIniEntry = readonly [
-  section: string | undefined,
-  key: string,
-  value: string,
-]
-
-/** Reads INI entries in file order, keeping quotes and escapes literal. */
-export function* readVerbatimIni(text: string): Generator<VerbatimIniEntry> {
-  let section: string | undefined
-  for (const line of text.split('\n')) {
-    const entry = trimIniWhitespace(line.split('#')[0])
-    if (entry.startsWith('[') && entry.endsWith(']')) {
-      section = entry.slice(1, -1)
-      continue
-    }
-    const eq = entry.indexOf('=')
-    if (eq !== -1) {
-      yield [
-        section,
-        trimIniWhitespace(entry.slice(0, eq)),
-        trimIniWhitespace(entry.slice(eq + 1)),
-      ]
-    }
-  }
-}
-
 /** Groups INI entries by section and key, retaining repeated values. */
 export function collectVerbatimIni(
   entries: Iterable<VerbatimIniEntry>,
@@ -248,3 +224,8 @@ export function stringifyVerbatimIni(
     }
   return text
 }
+
+export {
+  readVerbatimIni,
+  type VerbatimIniEntry,
+} from './fileModels/bitcoinConfSyntax'
