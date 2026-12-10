@@ -19,7 +19,10 @@ require.extensions['.ts'] = (module, filename) => {
   )
 }
 
-const { bitcoinConfFile } = require('../startos/fileModels/bitcoin.conf.ts')
+const {
+  bitcoinConfFile,
+  fullConfigSpec,
+} = require('../startos/fileModels/bitcoin.conf.ts')
 const { i2pdConfFile } = require('../startos/fileModels/i2pd.conf.ts')
 
 const peerDirectives = (text) =>
@@ -123,11 +126,14 @@ for (const [settings, key, value, lines] of [
     undefined,
     ['nomaxmempool=1'],
   ],
-  ['prune=550\nnoprune=1\n', 'prune', 0, ['noprune=1']],
+  ['prune=550\nnoprune=1\n', 'prune', null, ['noprune=1']],
   ['nomaxmempool=0\nmaxmempool=300\n', 'maxmempool', 1, ['maxmempool=1']],
+  ['norpcthreads=0\nrpcthreads=16\n', 'rpcthreads', 1, ['rpcthreads=1']],
   ['prune=0\nprune=1000\n', 'prune', 0, ['prune=0']],
+  ['noprune=0\nprune=550\n', 'prune', 1, ['prune=1']],
+  ['prune=2\n', 'prune', 550, ['prune=550']],
 ]) {
-  test(`the first number after the last negation is kept (${JSON.stringify(settings)})`, async (t) => {
+  test(`round-trips numeric settings (${JSON.stringify(settings)})`, async (t) => {
     const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
     t.after(() => rm(dir, { recursive: true, force: true }))
     const path = join(dir, 'bitcoin.conf')
@@ -140,8 +146,17 @@ for (const [settings, key, value, lines] of [
     const text = await readFile(path, 'utf8')
     const pattern = new RegExp(`^(?:no)?${key}=.*$`, 'gm')
     assert.deepEqual(text.match(pattern) ?? [], lines)
+    assert.equal((await conf.read().once())[key], value)
   })
 }
+
+test('RPC thread bounds apply to submitted settings', async () => {
+  const { validator } = await fullConfigSpec
+    .filter({ rpcthreads: true })
+    .build({ effects: {}, prefill: null })
+  assert.equal(validator.safeParse({ rpcthreads: 1 }).success, false)
+  assert.equal(validator.safeParse({ rpcthreads: 4 }).success, true)
+})
 
 test('editing a negated number replaces the negation', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
@@ -154,6 +169,22 @@ test('editing a negated number replaces the negation', async (t) => {
 
   const text = await readFile(path, 'utf8')
   assert.deepEqual(text.match(/^(?:no)?maxmempool=.*$/gm), ['maxmempool=300'])
+})
+
+test('setting prune to zero overrides an included target after a negation', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(path, 'noprune=1\nincludeconf=other.conf\n')
+  await writeFile(join(dir, 'other.conf'), 'prune=550\n')
+
+  await conf.merge({}, { prune: 0 })
+
+  const text = await readFile(path, 'utf8')
+  assert.match(text, /^includeconf=other\.conf$/m)
+  assert.deepEqual(text.match(/^(?:no)?prune=.*$/gm), ['prune=0'])
+  assert.equal((await conf.read().once()).prune, 0)
 })
 
 test('enabling pruning writes an explicit transaction index override', async (t) => {
