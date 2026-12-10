@@ -19,6 +19,14 @@ import {
   readVerbatimIni,
   writeVerbatimIni as toBitcoinConf,
 } from './verbatimIni'
+import {
+  appendCoreConfigValue,
+  coreConfigBoolean,
+  coreConfigInteger,
+  coreConfigOption,
+  coreConfigTrim,
+  type CoreConfigValue,
+} from './bitcoinConfSyntax'
 
 export { toBitcoinConf }
 
@@ -47,15 +55,8 @@ const iniNumeric = (parse: (value: string) => number) =>
     .optional()
     .catch(undefined)
 
-// Core uses zero when an integer setting has no decimal prefix.
-const coreConfigInteger = (value: string) =>
-  Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1] ?? 0)
-
 const iniNumber = iniNumeric(Number)
 const iniInteger = iniNumeric(coreConfigInteger)
-
-const coreConfigBoolean = (value: string) =>
-  value === '' || !!coreConfigInteger(value)
 
 const iniBoolean = z
   .union([
@@ -923,23 +924,19 @@ function formToFile(
 function fromBitcoinConf(text: string) {
   const conf: Record<string, unknown> = Object.create(null)
   const sections: Record<string, Record<string, unknown>> = Object.create(null)
-  // Core preserves vertical tabs and form feeds in config tokens.
-  const trim = (s: string) => s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
-  const settings = new Map<string, string | boolean>()
-  for (const { section, key, value } of readVerbatimIni(text, trim)) {
+  const settings = new Map<string, CoreConfigValue[]>()
+  for (const { section, key, value } of readVerbatimIni(text, coreConfigTrim)) {
     // Negation discards earlier connect entries in the default section.
     if (section === null && key === 'noconnect' && coreConfigBoolean(value)) {
       conf.connect = []
       delete conf.noconnect
       continue
     }
-    const name = key.startsWith('no') ? key.slice(2) : key
+    const { name, negated } = coreConfigOption(key)
     if (section === null && Object.hasOwn(coreScalarShape, name)) {
-      const setting = name === key ? value : !coreConfigBoolean(value)
-      const previous = settings.get(name)
-      // The first assignment after the last negation wins.
-      if (setting === false || previous === false || previous === undefined)
-        settings.set(name, setting)
+      const values = settings.get(name) ?? []
+      appendCoreConfigValue(values, value, negated)
+      settings.set(name, values)
       continue
     }
     const entries =
@@ -949,7 +946,9 @@ function fromBitcoinConf(text: string) {
       : value
   }
   for (const [name, section] of Object.entries(sections)) conf[name] ??= section
-  for (const [name, setting] of settings) {
+  for (const [name, values] of settings) {
+    // The first assignment after the last negation wins.
+    const [setting = false] = values
     conf[name] = setting
     if (setting === false) conf[`no${name}`] = '1'
   }
