@@ -99,13 +99,10 @@ const coreScalarShape = {
   maxconnections: iniNumber.transform((v) =>
     v !== undefined && v < minConnections ? minConnections : v,
   ),
-  prune: z.union([
-    // A final negation is unset, not an explicit archival setting.
-    z.literal([false, null]).transform(() => null),
-    iniNumber.transform((v = archivalPrune) =>
-      v > manualPrune && v < minPrune ? minPrune : v,
-    ),
-  ]),
+  // An archival prefill preserves a negation’s include precedence.
+  prune: iniNumber.transform((v = archivalPrune) =>
+    v > manualPrune && v < minPrune ? minPrune : v,
+  ),
 }
 
 const validNets = ['ipv4', 'ipv6', 'onion', 'i2p'] as const
@@ -893,7 +890,7 @@ function formToFile(input: BitcoinConf): z.infer<typeof shape> {
     blocknotify: blocknotify ?? undefined,
     blockreservedweight: blockreservedweight ?? undefined,
     blockreconstructionextratxn: blockreconstructionextratxn ?? undefined,
-    prune: prune ?? null,
+    prune: prune ?? archivalPrune,
     dbcache: dbcache ?? undefined,
     dbbatchsize: dbbatchsize ?? undefined,
     natpmp: natpmp ?? undefined,
@@ -998,7 +995,6 @@ export const bitcoinConfFile = FileHelper.string(
         if (conf[name] === schema.parse(false)) delete conf[name]
         else delete conf[negated]
       }
-      if (conf.prune === null) conf.prune = archivalPrune
       return writeVerbatimIni(stringifyPrimitives(conf))
     },
   },

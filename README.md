@@ -114,7 +114,7 @@ Three values are coerced rather than enforced: a `prune` target above 1 and belo
 
 In the default section, a negating `noconnect` discards earlier `connect` targets, not later ones. Core treats `noconnect=0` as a target, not a negation. The file model preserves that hidden target while the visible Connect list is unchanged.
 
-Modeled booleans, numbers and `blockfilterindex` in this file’s default section use Core’s first effective value after the last negation. Form limits on numbers apply to edits, not file reads. The file model treats a final numeric negation as unset. An unrelated save keeps a final negation so a later `includeconf` value can still apply; assigning a number, including `prune=0`, replaces it. Pruning writes an explicit `txindex=0` instead. A suffixed `maxuploadtarget` stays in the file until Other Settings supplies a value in MiB.
+Modeled booleans, numbers and `blockfilterindex` in this file’s default section use Core’s first effective value after the last negation. Form limits on numbers apply to edits, not file reads. A final numeric negation prefills as unset, except `noprune`, which prefills as `0`. An unrelated save keeps a final negation so a later `includeconf` value can still apply. Entering a different number replaces the negation; saving `0` over `noprune` does not turn off pruning configured in an included file. Pruning writes an explicit `txindex=0` instead. A suffixed `maxuploadtarget` stays in the file until Other Settings supplies a value in MiB.
 
 An unrelated save preserves the block filter index’s all-types or named-filter mode. It leaves `blockfilterindex` and `disablewallet` unset when absent from the main file, so an included assignment can still apply.
 
