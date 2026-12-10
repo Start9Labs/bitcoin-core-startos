@@ -35,19 +35,27 @@ const iniStringArray = z
   .optional()
   .catch(undefined)
 
-const iniNumber = z
-  .union([
-    z.string().transform(Number),
-    // Core reads a double negation as 1. A negation reads as unset.
-    z.literal(true).transform(Number),
-    z.number(),
-  ])
-  .pipe(z.number())
-  .optional()
-  .catch(undefined)
+const iniNumeric = (parse: (value: string) => number) =>
+  z
+    .union([
+      z.string().transform(parse),
+      // Core reads a double negation as 1. A negation reads as unset.
+      z.literal(true).transform(Number),
+      z.number(),
+    ])
+    .pipe(z.number())
+    .optional()
+    .catch(undefined)
+
+// Core uses zero when an integer setting has no decimal prefix.
+const coreConfigInteger = (value: string) =>
+  Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1] ?? 0)
+
+const iniNumber = iniNumeric(Number)
+const iniInteger = iniNumeric(coreConfigInteger)
 
 const coreConfigBoolean = (value: string) =>
-  value === '' || !!Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1])
+  value === '' || !!coreConfigInteger(value)
 
 const iniBoolean = z
   .union([
@@ -86,25 +94,25 @@ const coreScalarShape = {
     .catch(undefined),
   peerblockfilters: iniBoolean,
   natpmp: iniBoolean,
-  rpcservertimeout: iniNumber,
-  rpcthreads: iniNumber,
-  rpcworkqueue: iniNumber,
-  maxmempool: iniNumber,
-  mempoolexpiry: iniNumber,
-  datacarriersize: iniNumber,
+  rpcservertimeout: iniInteger,
+  rpcthreads: iniInteger,
+  rpcworkqueue: iniInteger,
+  maxmempool: iniInteger,
+  mempoolexpiry: iniInteger,
+  datacarriersize: iniInteger,
   minrelaytxfee: iniNumber,
-  bytespersigop: iniNumber,
+  bytespersigop: iniInteger,
   discardfee: iniNumber,
-  dbcache: iniNumber,
-  dbbatchsize: iniNumber,
-  blockreconstructionextratxn: iniNumber,
-  blockreservedweight: iniNumber,
+  dbcache: iniInteger,
+  dbbatchsize: iniInteger,
+  blockreconstructionextratxn: iniInteger,
+  blockreservedweight: iniInteger,
   maxuploadtarget: z.union([z.string().regex(/^\d+[kKmMgGtT]$/), iniNumber]),
-  maxconnections: iniNumber.transform((v) =>
+  maxconnections: iniInteger.transform((v) =>
     v !== undefined && v < minConnections ? minConnections : v,
   ),
   // An archival prefill preserves a negation’s include precedence.
-  prune: iniNumber.transform((v = archivalPrune) =>
+  prune: iniInteger.transform((v = archivalPrune) =>
     v > manualPrune && v < minPrune ? minPrune : v,
   ),
 }
