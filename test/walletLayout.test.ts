@@ -67,6 +67,32 @@ test('moves a default wallet, nested wallets and the shared BDB environment with
     )
 })
 
+test('moves mainnet SQLite but leaves legacy wallets in other network directories', async (t) => {
+  const untouched = {
+    'testnet3/wallets/t/wallet.dat': bdbWallet,
+    'testnet3/wallets/t/database/log.0000000001': Buffer.from('recovery log'),
+    'testnet4/wallets/t/wallet.dat': bdbWallet,
+    'signet/wallets/t/wallet.dat': bdbWallet,
+    'regtest/wallets/t/wallet.dat': bdbWallet,
+  }
+  const mainnetWallet = 'testnet4/wallet.dat'
+  const root = await fixture(t, { ...untouched, [mainnetWallet]: sqliteWallet })
+
+  await moveLegacyWallets(root, containerDataDir)
+
+  for (const [file, contents] of Object.entries(untouched)) {
+    assert.deepEqual(await fs.readFile(join(root, file)), contents)
+    await assert.rejects(fs.lstat(join(root, 'wallets', file)), {
+      code: 'ENOENT',
+    })
+  }
+  assert.deepEqual(
+    await fs.readFile(join(root, 'wallets', mainnetWallet)),
+    sqliteWallet,
+  )
+  await assert.rejects(fs.lstat(join(root, mainnetWallet)), { code: 'ENOENT' })
+})
+
 test('startup cleanup leaves a migrated chainstate.old wallet in place', async (t) => {
   const root = await fixture(t, {
     'chainstate.old/wallet.dat': sqliteWallet,
@@ -103,12 +129,35 @@ test('startup cleanup leaves a wallet in an explicitly configured old chainstate
   )
 })
 
-test('a destination conflict leaves every legacy wallet in place', async (t) => {
+test('an existing wallets directory leaves off-layout databases in place', async (t) => {
+  const root = await fixture(t, {
+    'wallets/coin/wallet.dat': sqliteWallet,
+    'wallet.dat': sqliteWallet,
+    'external-wallet/wallet.dat': sqliteWallet,
+    'settings.json': '{"wallet":["coin","/root/.bitcoin/external-wallet"]}',
+  })
+
+  await moveLegacyWallets(root, containerDataDir)
+
+  await fs.access(join(root, 'wallets/coin/wallet.dat'))
+  await fs.access(join(root, 'wallet.dat'))
+  await fs.access(join(root, 'external-wallet/wallet.dat'))
+  await assert.rejects(fs.lstat(join(root, 'wallets/wallet.dat')), {
+    code: 'ENOENT',
+  })
+})
+
+test('a destination conflict on retry leaves every legacy wallet in place', async (t) => {
   const root = await fixture(t, {
     'a/wallet.dat': sqliteWallet,
     'tmp/wallet.dat': sqliteWallet,
-    'wallets/tmp/wallet.dat': 'existing database',
   })
+  const interruption = t.mock.method(fs, 'rename', async () => {
+    throw new Error('interrupted')
+  })
+  await assert.rejects(moveLegacyWallets(root, containerDataDir), /interrupted/)
+  interruption.mock.restore()
+  await fs.writeFile(join(root, 'wallets/tmp/wallet.dat'), 'existing database')
 
   await assert.rejects(
     moveLegacyWallets(root, containerDataDir),
@@ -157,6 +206,10 @@ test('retry after an interruption finds the wallet and retains its recovery jour
     await fs.readFile(join(root, 'wallets/blocks/wallet.dat')),
     sqliteWallet,
   )
+
+  await fs.writeFile(join(root, 'wallet.dat'), sqliteWallet)
+  await moveLegacyWallets(root, containerDataDir)
+  await fs.access(join(root, 'wallet.dat'))
 })
 
 test('a saved absolute wallet path does not become an autoload entry for a missing file', async (t) => {

@@ -20,6 +20,8 @@ import {
 export const walletDir = 'wallets'
 export const oldChainstateDir = 'chainstate.old'
 const walletDbFile = 'wallet.dat'
+const walletMoveMarker = '.startos-wallet-layout-pending'
+const otherNetworkDirs = ['testnet3', 'testnet4', 'signet', 'regtest']
 
 type DbKind = 'sqlite' | 'bdb'
 
@@ -70,9 +72,12 @@ async function legacyWalletDatabases(root: string) {
   const databases = new Map<string, DbKind>()
   for (const entry of await fs.readdir(root, { withFileTypes: true })) {
     if (entry.isDirectory() && entry.name !== walletDir) {
+      const otherNetwork = otherNetworkDirs.includes(entry.name)
       for await (const path of directoryWalletFiles(root, entry.name)) {
         const kind = await dbKind(join(root, path))
-        if (kind) databases.set(path, kind)
+        // BDB has no network identifier.
+        if (kind === 'sqlite' || (kind === 'bdb' && !otherNetwork))
+          databases.set(path, kind)
       }
     } else if (entry.isFile() && extname(entry.name) !== '.bak') {
       const kind = await dbKind(join(root, entry.name))
@@ -128,7 +133,7 @@ export async function assertWalletsOutside(
 
 /** Cleans retired chainstate only under Core's base and network data directories. */
 export async function cleanOldChainstates(root: string) {
-  for (const networkDir of ['.', 'testnet3', 'testnet4', 'signet', 'regtest']) {
+  for (const networkDir of ['.', ...otherNetworkDirs]) {
     if (!(await statIfPresent(join(root, networkDir)))?.isDirectory()) continue
     const dir = join(networkDir, oldChainstateDir)
     const path = join(root, dir)
@@ -290,15 +295,10 @@ async function checkAutoloadPaths(
   root: string,
   names: string[],
   containerDataDir: string,
+  oldBase: string,
   databases: Map<string, DbKind>,
 ) {
   const nextBase = join(containerDataDir, walletDir)
-  const alreadyInWallets = (
-    await statIfPresent(join(root, walletDir))
-  )?.isDirectory()
-  if (alreadyInWallets && !databases.size) return
-
-  const oldBase = alreadyInWallets ? nextBase : containerDataDir
   for (const name of names) {
     const before = volumeRelative(containerDataDir, resolve(oldBase, name))
     const after = volumeRelative(containerDataDir, resolve(nextBase, name))
@@ -324,25 +324,50 @@ async function checkAutoloadPaths(
   }
 }
 
-/** Relocates mainnet's default-layout wallets without overwriting files or changing relative names. */
+/** Moves default-layout mainnet wallets. An existing wallets/ is final unless the move is pending. */
 export async function moveLegacyWallets(
   root: string,
   containerDataDir: string,
 ) {
   const volume = await fs.realpath(root)
+  const dest = join(volume, walletDir)
+  const marker = join(volume, walletMoveMarker)
+  const pending = await statIfPresent(marker)
+  if (pending && (!pending.isFile() || pending.size !== 0))
+    throw new Error(
+      `Cannot move wallets: ${marker} is not a wallet move marker`,
+    )
+  const alreadyInWallets = (await statIfPresent(dest))?.isDirectory()
+  if (alreadyInWallets && !pending) return
+
   const autoload = await defaultLayoutWalletPaths(volume, containerDataDir)
   if (autoload === undefined) {
+    if (pending)
+      throw new Error(
+        'Cannot resume the wallet move without a confirmed default wallet layout',
+      )
     console.info(
       'Cannot establish the default Bitcoin wallet layout; leaving wallets where they are',
     )
     return
   }
-  const dest = join(root, walletDir)
-  const databases = await legacyWalletDatabases(root)
-  await checkAutoloadPaths(volume, autoload, containerDataDir, databases)
+  const databases = await legacyWalletDatabases(volume)
+  const oldBase = alreadyInWallets
+    ? join(containerDataDir, walletDir)
+    : containerDataDir
+  await checkAutoloadPaths(
+    volume,
+    autoload,
+    containerDataDir,
+    oldBase,
+    databases,
+  )
 
   // An interrupted move must leave each unfinished wallet discoverable at its source.
-  const files = [...(await recoveryFiles(root, databases)), ...databases.keys()]
+  const files = [
+    ...(await recoveryFiles(volume, databases)),
+    ...databases.keys(),
+  ]
   const directories = new Set(['.'])
   for (const file of files) {
     for (let dir = dirname(file); !directories.has(dir); dir = dirname(dir))
@@ -361,13 +386,16 @@ export async function moveLegacyWallets(
       throw new Error(`Cannot move wallets: ${path} already exists`)
   }
 
+  if (!pending) await fs.writeFile(marker, '', { flag: 'wx' })
   for (const dir of shallowFirst)
     await fs.mkdir(join(dest, dir), { recursive: true })
-  for (const file of files) await fs.rename(join(root, file), join(dest, file))
+  for (const file of files)
+    await fs.rename(join(volume, file), join(dest, file))
   for (const dir of shallowFirst.reverse()) {
     if (dir === '.') continue
-    await fs.rmdir(join(root, dir)).catch((error: NodeJS.ErrnoException) => {
+    await fs.rmdir(join(volume, dir)).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOTEMPTY') ignoreMissing(error)
     })
   }
+  await fs.unlink(marker)
 }

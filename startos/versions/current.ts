@@ -4,7 +4,7 @@ import { rootDir } from '../utils'
 import { moveLegacyWallets } from '../walletLayout'
 
 export const current = VersionInfo.of({
-  version: '32.1:10',
+  version: '32.1:11',
   releaseNotes: {
     en_US:
       'Stopping Bitcoin no longer waits for a running health check. An empty Connect list in Peer Settings turns off automatic outbound connections. The built-in I2P router now uses i2pd 3.0. When a number setting appears more than once in bitcoin.conf, the configuration actions now show and keep the value Bitcoin uses. Wallets using the default location move into the wallets folder, so backups keep wallets named after blockchain data folders. Backups no longer include the temporary chainstate and download of Download UTXO Snapshot. After a restore, Download UTXO Snapshot is offered again until the node has synced.',
