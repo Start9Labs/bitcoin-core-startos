@@ -1,7 +1,7 @@
-// Run with: npm test  (node --experimental-strip-types --test test/)
+// Run with: npm test  (tsx --test)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { i2pdLogFilter, isI2pdChurn } from '../startos/i2pdLogFilter.ts'
+import { i2pdLogFilter, isI2pdChurn } from '../startos/i2pdLogFilter'
 
 // Includes 2.58.0 and 3.0.0 families for packages on either release.
 const DROPPED = [

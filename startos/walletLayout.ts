@@ -15,7 +15,7 @@ import {
   coreConfigOption,
   readVerbatimIni,
   type CoreConfigValue,
-} from './fileModels/bitcoinConfSyntax.ts'
+} from './fileModels/bitcoinConfSyntax'
 
 export const walletDir = 'wallets'
 export const oldChainstateDir = 'chainstate.old'
