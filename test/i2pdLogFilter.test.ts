@@ -1,7 +1,7 @@
-// Run with: npm test  (node --experimental-strip-types --test test/)
+// Run with: npm test  (tsx --test)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { i2pdLogFilter, isI2pdChurn } from '../startos/i2pdLogFilter.ts'
+import { i2pdLogFilter, isI2pdChurn } from '../startos/i2pdLogFilter'
 
 // At least one real line per drop family, in CHURN_FAMILIES order, taken
 // verbatim from two i2pd 2.58.0 field exports (identifiers included — they
