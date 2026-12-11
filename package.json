@@ -1,7 +1,7 @@
 {
   "name": "bitcoin-core-startos",
   "scripts": {
-    "test": "node --experimental-strip-types --test test/*.test.ts test/*.test.cjs"
+    "test": "tsx --test test/*.test.ts test/*.test.cjs"
   },
   "dependencies": {
     "@start9labs/start-sdk": "5.0.1",
@@ -9,5 +9,8 @@
   },
   "overrides": {
     "@start9labs/start-sdk": "$@start9labs/start-sdk"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15"
   }
 }
