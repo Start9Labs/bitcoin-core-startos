@@ -1,23 +1,8 @@
 const assert = require('node:assert/strict')
-const { readFileSync } = require('node:fs')
 const { mkdtemp, readFile, rm, writeFile } = require('node:fs/promises')
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
 const { test } = require('node:test')
-const ts = require('typescript')
-
-require.extensions['.ts'] = (module, filename) => {
-  module._compile(
-    ts.transpileModule(readFileSync(filename, 'utf8'), {
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-      },
-      fileName: filename,
-    }).outputText,
-    filename,
-  )
-}
 
 const {
   bitcoinConfFile,
