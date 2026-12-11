@@ -8,7 +8,7 @@ import {
   assertWalletsOutside,
   cleanOldChainstates,
   moveLegacyWallets,
-} from '../startos/walletLayout.ts'
+} from '../startos/walletLayout'
 
 const containerDataDir = '/root/.bitcoin'
 const sqliteWallet = Buffer.alloc(512)
