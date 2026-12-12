@@ -48,7 +48,7 @@ export const shape = z.looseObject({
   // notransit below refuses transit outright. A default only: any valid
   // hand-tuned value — L, O,
   // P, X, or a number in KB/s — survives every merge; the one-time raise
-  // of an existing 'L' lives in versions/current.ts.
+  // of an existing 'L' lives in versions/v29.4_12.ts.
   bandwidth: z.union([z.enum(['L', 'O', 'P', 'X']), iniNumber]).catch('O'),
   share: iniNumber.catch(100),
   // This router exists to carry the node's own Bitcoin traffic, so it relays
