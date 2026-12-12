@@ -40,9 +40,8 @@ export const shape = z.looseObject({
   // leaving inbound I2P unreliable; that package ships 'O' for the same
   // reason. It costs no traffic here: this is a transit ceiling, and
   // notransit below refuses transit outright. A default only: any valid
-  // hand-tuned value — L, O,
-  // P, X, or a number in KB/s — survives every merge; the one-time raise
-  // of an existing 'L' lives in versions/current.ts.
+  // hand-tuned value — L, O, P, X, or a number in KB/s — survives every
+  // merge.
   bandwidth: z.union([z.enum(['L', 'O', 'P', 'X']), iniNumber]).catch('O'),
   share: iniNumber.catch(100),
   // This router exists to carry the node's own Bitcoin traffic, so it relays
