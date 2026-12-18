@@ -10,7 +10,7 @@ WORKDIR /build
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-        ca-certificates wget gnupg && \
+        ca-certificates wget gnupg jq && \
     rm -rf /var/lib/apt/lists/*
 
 # Pinned Bitcoin Core release signers. Signer coverage varies per release — no
@@ -104,6 +104,19 @@ RUN set -e; \
 RUN grep " $(cat /tarball-name)$" SHA256SUMS | sha256sum -c
 
 RUN tar -xzf "$(cat /tarball-name)" --strip-components=1
+
+# The service raises a reindex task when bitcoind prints one of these fatal
+# errors; a release that rewords one fails here rather than losing the task.
+COPY startos/fatalErrorMessages.json /tmp/fatalErrorMessages.json
+RUN set -e; \
+    jq -r '.[].message' /tmp/fatalErrorMessages.json > /tmp/fatal-messages; \
+    missing=0; \
+    while IFS= read -r m; do \
+        for b in bin/bitcoind; do \
+            grep -aqF -- "$m" "$b" || { echo "MISSING FROM $b: $m"; missing=1; }; \
+        done; \
+    done < /tmp/fatal-messages; \
+    [ "$missing" -eq 0 ]
 
 # Final image
 FROM debian:stable-slim
