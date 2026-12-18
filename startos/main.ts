@@ -161,6 +161,8 @@ const reindexReasons = {
     'Bitcoin found a corrupt block on disk. This may indicate failing hardware such as memory.',
   'block-database': 'Bitcoin found unreadable or corrupt block data.',
   chainstate: 'Bitcoin could not load its chainstate database.',
+  'pruned-chainstate':
+    'Pruning is enabled, so the chainstate can only be rebuilt by Reindex Blockchain.',
 } as const satisfies Record<FatalErrorKind, string>
 
 export const main = sdk.setupMain(async ({ effects }) => {
@@ -217,16 +219,25 @@ export const main = sdk.setupMain(async ({ effects }) => {
     bitcoinArgs.push(`-ipcbind=${ipcSocketPath}`)
   }
 
+  // A chainstate-only rebuild queued before pruning was enabled is dropped.
+  const rebuildingChainstate =
+    !reindexBlockchain && reindexChainstate && !bitcoinConf.prune
   if (reindexBlockchain) {
     bitcoinArgs.push('-reindex')
-    await storeJson.merge(effects, { reindexBlockchain: false })
-  } else if (reindexChainstate) {
+  } else if (rebuildingChainstate) {
     bitcoinArgs.push('-reindex-chainstate')
-    await storeJson.merge(effects, { reindexChainstate: false })
+  }
+  if (reindexBlockchain || reindexChainstate) {
+    await storeJson.merge(effects, {
+      reindexBlockchain: false,
+      reindexChainstate: false,
+    })
   }
 
   // A critical task blocks startup until the user runs the reindex.
   const raiseReindexTask = (kind: FatalErrorKind) => {
+    // Only a chainstate rebuild this service requested gets a task.
+    if (kind === 'pruned-chainstate' && !rebuildingChainstate) return
     const reason = i18n(reindexReasons[kind])
     const task =
       kind === 'chainstate' && !bitcoinConf.prune
