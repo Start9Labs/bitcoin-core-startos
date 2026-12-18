@@ -35,6 +35,15 @@ test('classifies each fatal error by the reindex it needs', () => {
   )
 })
 
+test('recognizes Core rejecting a chainstate rebuild on a pruned node', () => {
+  assert.equal(
+    matchFatalError(
+      'Error: Prune mode is incompatible with -reindex-chainstate. Use full -reindex instead.\n',
+    ),
+    'pruned-chainstate',
+  )
+})
+
 test('ignores other errors', () => {
   assert.equal(
     matchFatalError(
