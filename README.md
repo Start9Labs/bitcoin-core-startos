@@ -234,13 +234,17 @@ Both are `visibility: 'hidden'` — not user-facing, and never something to tell
 
 ## Tasks
 
-One task, and it exists only to report a failure that happens after the action that caused it has already returned.
+Tasks report failures the user has to act on.
 
-| Task                   | Severity    | Raised when                                                       | Cleared when            |
-| ---------------------- | ----------- | ----------------------------------------------------------------- | ----------------------- |
-| Download UTXO Snapshot | `important` | A snapshot download or load fails; the error is the task's reason | The action is run again |
+| Task                   | Severity    | Raised when                                                                   | Cleared when            |
+| ---------------------- | ----------- | ----------------------------------------------------------------------------- | ----------------------- |
+| Download UTXO Snapshot | `important` | A snapshot download or load fails; the error is the task's reason             | The action is run again |
+| Reindex Blockchain     | `critical`  | bitcoind exits on a corrupt block, an unreadable block, or a corrupt database | The action is run       |
+| Reindex Chainstate     | `critical`  | bitcoind exits asking for `-reindex-chainstate`, on an unpruned node          | The action is run       |
 
-`important` rather than `critical`, deliberately: a node without a snapshot syncs normally, so nothing should be blocked. The task can return — a second failed attempt raises it again with the new error.
+The snapshot task is `important`: a node without a snapshot syncs normally, so nothing should be blocked. It can return — a second failed attempt raises it again with the new error.
+
+The reindex tasks are `critical`, which suspends the service until the action is run instead of restarting bitcoind into the same error. `main.ts` watches bitcoind's stderr for the fatal messages listed in `startos/fatalErrorMessages.json`, which name the reindex that repairs each. A corrupt block (`Corrupt block found indicating potential hardware failure`, a merkle-root mismatch on a block read back from disk) usually means memory corrupted the block before it was written, so the task's reason points at the hardware; Reindex Blockchain re-checks every stored block, drops the corrupt ones, and downloads them again from peers. Reindex Chainstate reuses the stored blocks without re-checking them, so it cannot repair a corrupt block. On a pruned node the chainstate task asks for Reindex Blockchain instead, since `-reindex-chainstate` does not apply there.
 
 ## Health Checks
 
@@ -352,6 +356,8 @@ actions:
   - generate-rpc-dependent # hidden; driven by dependents
 tasks:
   - { action: assumeutxo, severity: important }
+  - { action: reindex-blockchain, severity: critical } # bitcoind exited on corrupt or unreadable block data
+  - { action: reindex-chainstate, severity: critical } # bitcoind exited asking for -reindex-chainstate
 health_checks:
   - bitcoind # the daemon's ready check, displayed "RPC"
   - sync-progress # displayed "Blockchain Sync"

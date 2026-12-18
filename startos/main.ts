@@ -2,6 +2,9 @@ import { healthFns, TOML, utils } from '@start9labs/start-sdk'
 import { access, readFile, rename, rm, writeFile } from 'fs/promises'
 import { request } from 'node:https'
 import { socksHostId, socksPort } from 'tor-startos/startos/utils'
+import { reindexBlockchain as reindexBlockchainAction } from './actions/reindexBlockchain'
+import { reindexChainstate as reindexChainstateAction } from './actions/reindexChainstate'
+import { FatalErrorKind, watchFatalErrors } from './fatalErrors'
 import { bitcoinConfFile } from './fileModels/bitcoin.conf'
 import { i2pdConfFile, type I2pControlConfig } from './fileModels/i2pd.conf'
 import { storeJson } from './fileModels/store.json'
@@ -199,6 +202,38 @@ export const main = sdk.setupMain(async ({ effects }) => {
     await storeJson.merge(effects, { reindexChainstate: false })
   }
 
+  // A critical task suspends the service until the user runs the reindex.
+  const raiseReindexTask = (kind: FatalErrorKind) => {
+    const task =
+      kind === 'chainstate' && !bitcoinConf.prune
+        ? sdk.action.createOwnTask(
+            effects,
+            reindexChainstateAction,
+            'critical',
+            {
+              reason: i18n(
+                'The chainstate database must be rebuilt. Run Reindex Chainstate to rebuild it.',
+              ),
+            },
+          )
+        : sdk.action.createOwnTask(
+            effects,
+            reindexBlockchainAction,
+            'critical',
+            {
+              reason:
+                kind === 'corrupt-block'
+                  ? i18n(
+                      'Bitcoin found a corrupt block on disk, which usually points to failing hardware such as memory. Run Reindex Blockchain to replace the corrupt data.',
+                    )
+                  : i18n(
+                      'The block data or block database cannot be read. Run Reindex Blockchain to rebuild it.',
+                    ),
+            },
+          )
+    task.catch((e) => console.error('Could not create the reindex task:', e))
+  }
+
   const bitcoindSub = await sdk.SubContainer.eager(
     effects,
     { imageId: 'bitcoind' },
@@ -329,6 +364,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       exec: {
         command: ['bitcoind', ...bitcoinArgs],
         sigtermTimeout: 300_000,
+        onStderr: watchFatalErrors(process.stderr, raiseReindexTask),
       },
       ready: {
         display: 'RPC',
