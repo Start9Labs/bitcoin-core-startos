@@ -18,5 +18,9 @@
   {
     "message": "Unable to replay blocks.",
     "kind": "chainstate"
+  },
+  {
+    "message": "Prune mode is incompatible with -reindex-chainstate. Use full -reindex instead.",
+    "kind": "pruned-chainstate"
   }
 ]

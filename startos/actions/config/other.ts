@@ -1,5 +1,5 @@
 import { bitcoinConfFile, fullConfigSpec } from '../../fileModels/bitcoin.conf'
-import { storeJson } from '../../fileModels/store.json'
+import { queueReindex } from '../../fileModels/store.json'
 import { i18n } from '../../i18n'
 import { sdk } from '../../sdk'
 
@@ -44,8 +44,6 @@ export const otherConfig = sdk.Action.withInput(
 
     await bitcoinConfFile.merge(effects, input)
 
-    await storeJson.merge(effects, {
-      reindexBlockchain: !!oldPrune && !input.prune,
-    })
+    if (oldPrune && !input.prune) await queueReindex(effects, 'blockchain')
   },
 )

@@ -308,6 +308,7 @@ const dict = {
   'Bitcoin found a corrupt block on disk. This may indicate failing hardware such as memory.': 2007,
   'Bitcoin found unreadable or corrupt block data.': 2008,
   'Bitcoin could not load its chainstate database.': 2009,
+  'Pruning is enabled, so the chainstate can only be rebuilt by Reindex Blockchain.': 2010,
 
   // Common
   Configuration: 1800,
