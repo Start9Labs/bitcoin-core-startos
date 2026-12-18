@@ -20,5 +20,5 @@ The service-log filter's drop list (`startos/i2pdLogFilter.ts`) is transcribed v
 ## Applying the bump
 
 1. Bump `VERSION` in `startos/manifest/index.ts` under `images.bitcoind.source.dockerBuild.buildArgs`.
-2. The build fails with `MISSING FROM <binary>: <message>` when the new release no longer prints one of the fatal errors in `startos/fatalErrorMessages.json`. Find the message's new wording in the release's source, replace it in that file, and update `test/fatalErrors.test.ts` to match.
+2. The build fails with `MISSING FROM <binary>: <message>` when a binary lacks a diagnostic in `startos/fatalErrorMessages.json`. Check the corresponding error path in the release source. Update the diagnostic and its fixture in `test/fatalErrors.test.ts` if the wording changed; remove the entry if it no longer identifies a failure that warrants reindexing. The build checks for the string in the binary, not whether the daemon prints it to stderr.
 3. If upstream rotated release signers, update `PINNED_FINGERPRINTS` in `Dockerfile` and refresh the keys in `assets/release-keys/`.
