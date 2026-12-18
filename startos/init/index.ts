@@ -1,4 +1,5 @@
 import { actions } from '../actions'
+import { retireChainstateTaskOnPrune } from '../actions/reindexChainstate'
 import { restoreInit } from '../backups'
 import { dependencies } from '../dependencies'
 import { versionGraph } from '../versions'
@@ -15,6 +16,7 @@ export const init = sdk.setupInit(
   seedFiles,
   setInterfaces,
   actions,
+  retireChainstateTaskOnPrune,
   dependencies,
   watchHosts,
   retireLegacyPeerPort,

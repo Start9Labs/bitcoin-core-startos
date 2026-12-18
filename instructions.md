@@ -68,10 +68,9 @@ If you publish the **Peer** interface through StartTunnel to keep your home IP p
 
 - **Reindex Blockchain** — rebuild blocks and chainstate from scratch (use after on-disk corruption).
 - **Reindex Chainstate** — rebuild just the chainstate from existing blocks (hidden on pruned nodes).
-
-If Bitcoin stops because its data is corrupt, StartOS shows a task to run the reindex that repairs it, and keeps the service stopped until you do. A corrupt block usually means failing hardware, most often memory, so it can come back until the faulty part is replaced.
-
 - **Delete Peer List** / **Delete Transaction Index** / **Delete Coinstats Index** / **Delete Block Filter Index** — remove a corrupted peer list or index. The service must be stopped to run these; a deleted index is rebuilt on the next start if it is still enabled.
+
+When Bitcoin detects corrupt block data or a chainstate that needs rebuilding, StartOS may show a reindex task and keep Bitcoin stopped until you run it. If corrupt blocks keep returning, check the hardware, including memory and storage.
 
 ### Other actions
 
