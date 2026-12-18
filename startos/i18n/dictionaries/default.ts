@@ -303,6 +303,11 @@ const dict = {
   'No peers found. The router could not reach a reseed server, which usually means this server cannot resolve DNS. Check System > DNS Servers.': 1964,
   'I2PControl authentication failed. Check the password in i2pd.conf.': 1966,
 
+  // main.ts (reindex tasks)
+  'Bitcoin found a corrupt block on disk, which usually points to failing hardware such as memory. Run Reindex Blockchain to replace the corrupt data.': 2007,
+  'The block data or block database cannot be read. Run Reindex Blockchain to rebuild it.': 2008,
+  'The chainstate database must be rebuilt. Run Reindex Chainstate to rebuild it.': 2009,
+
   // Common
   Configuration: 1800,
   Default: 2000,
