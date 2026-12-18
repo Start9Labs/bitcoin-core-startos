@@ -15,7 +15,7 @@ The `bitcoind` image is built from `Dockerfile`, which downloads the upstream re
 
 Pinned as `images.i2pd.source.dockerTag` in `startos/manifest/index.ts`: `purplei2p/i2pd:release-<version>` on Docker Hub. Releases are at <https://github.com/PurpleI2P/i2pd/releases>.
 
-The service-log filter's drop list (`startos/i2pdLogFilter.ts`) matches the exact wording of known i2pd messages. The filter and its test corpus (`test/i2pdLogFilter.test.ts`) ship verbatim in the Knots repos. Update all three together and keep each message while any of the packages still pins an image that emits it.
+The service-log filter's drop list (`startos/i2pdLogFilter.ts`) matches the exact wording of known i2pd messages. The filter and its test corpus (`test/i2pdLogFilter.test.ts`) ship verbatim in `bitcoin-knots-sha256-startos`. Update both together and keep each message while either package still pins an image that emits it.
 
 ## Applying the bump
 
