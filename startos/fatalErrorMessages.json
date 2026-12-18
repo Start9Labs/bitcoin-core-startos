@@ -1,0 +1,26 @@
+[
+  {
+    "message": "Corrupt block found indicating potential hardware failure",
+    "kind": "corrupt-block"
+  },
+  {
+    "message": "Failed to read block.",
+    "kind": "block-database"
+  },
+  {
+    "message": "Corrupted block database detected",
+    "kind": "block-database"
+  },
+  {
+    "message": "Unsupported chainstate database format found",
+    "kind": "chainstate"
+  },
+  {
+    "message": "Unable to replay blocks.",
+    "kind": "chainstate"
+  },
+  {
+    "message": "Prune mode is incompatible with -reindex-chainstate. Use full -reindex instead.",
+    "kind": "pruned-chainstate"
+  }
+]
