@@ -3,6 +3,11 @@ import { scheduleReindex } from '../fileModels/store.json'
 import { sdk } from '../sdk'
 import { i18n } from '../i18n'
 
+export const prunedChainstateReason =
+  'Pruning is enabled, so the chainstate can only be rebuilt by Reindex Blockchain.'
+
+const pruning = bitcoinConfFile.read((conf) => !!conf.prune)
+
 export const reindexChainstate = sdk.Action.withoutInput(
   // id
   'reindex-chainstate',
@@ -18,13 +23,14 @@ export const reindexChainstate = sdk.Action.withoutInput(
     ),
     allowedStatuses: 'any',
     group: i18n('Reindex'),
-    visibility: (await bitcoinConfFile.read().const(effects))?.prune
-      ? 'hidden'
-      : 'enabled',
+    visibility: (await pruning.const(effects)) ? 'hidden' : 'enabled',
   }),
 
   // execution function
   async ({ effects }) => {
+    // Tasks can run actions hidden from the Actions list.
+    if (await pruning.once()) throw new Error(i18n(prunedChainstateReason))
+
     if (await scheduleReindex(effects, 'chainstate')) {
       return {
         version: '1',
@@ -49,7 +55,7 @@ export const reindexChainstateTaskId = `${sdk.manifest.id}:${reindexChainstate.i
 
 // A chainstate-only task must not block startup in prune mode.
 export const retireChainstateTaskOnPrune = sdk.setupOnInit(async (effects) => {
-  if (await bitcoinConfFile.read((conf) => !!conf.prune).const(effects)) {
+  if (await pruning.const(effects)) {
     await sdk.action.clearTask(effects, reindexChainstateTaskId)
   }
 })

@@ -4,6 +4,7 @@ import { request } from 'node:https'
 import { socksHostId, socksPort } from 'tor-startos/startos/utils'
 import { reindexBlockchain as reindexBlockchainAction } from './actions/reindexBlockchain'
 import {
+  prunedChainstateReason,
   reindexChainstate as reindexChainstateAction,
   reindexChainstateTaskId,
 } from './actions/reindexChainstate'
@@ -153,8 +154,7 @@ const reindexReasons = {
     'Bitcoin found a corrupt block on disk. This may indicate failing hardware such as memory.',
   'block-database': 'Bitcoin found unreadable or corrupt block data.',
   chainstate: 'Bitcoin could not load its chainstate database.',
-  'pruned-chainstate':
-    'Pruning is enabled, so the chainstate can only be rebuilt by Reindex Blockchain.',
+  'pruned-chainstate': prunedChainstateReason,
 } as const satisfies Record<FatalErrorKind, string>
 
 export const main = sdk.setupMain(async ({ effects }) => {
