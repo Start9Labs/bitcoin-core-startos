@@ -3,7 +3,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { i2pdLogFilter, isI2pdChurn } from '../startos/i2pdLogFilter'
 
-// Covers each drop family across i2pd 2.58.0 and 3.0.0.
+// At least one real line per drop family, in CHURN_FAMILIES order, taken
+// verbatim from two i2pd 2.58.0 field exports (identifiers included — they
+// are public router hashes).
 const DROPPED = [
   '12:44:05@235/warn - Transports: Session to peer ScbqgA4rDJDYsALzrkV~e7ztFYWD-v6Nyyknjoh15WE= has not been created in 15 seconds',
   '10:44:07@224/warn - NTCP2: SessionCreated read error: End of file',
