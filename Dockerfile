@@ -105,11 +105,10 @@ RUN grep " $(cat /tarball-name)$" SHA256SUMS | sha256sum -c
 
 RUN tar -xzf "$(cat /tarball-name)" --strip-components=1
 
-# The service raises a reindex task when bitcoind prints one of these fatal
-# errors; a release that rewords one fails here rather than losing the task.
+# Both daemon entry points must contain every reindex diagnostic.
 COPY startos/fatalErrorMessages.json /tmp/fatalErrorMessages.json
 RUN set -e; \
-    jq -r '.[].message' /tmp/fatalErrorMessages.json > /tmp/fatal-messages; \
+    jq -er '.[].message' /tmp/fatalErrorMessages.json > /tmp/fatal-messages; \
     missing=0; \
     while IFS= read -r m; do \
         for b in bin/bitcoind; do \

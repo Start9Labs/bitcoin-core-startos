@@ -55,3 +55,12 @@ export const reindexChainstate = sdk.Action.withoutInput(
     }
   },
 )
+
+export const reindexChainstateTaskId = `${sdk.manifest.id}:${reindexChainstate.id}`
+
+// A chainstate-only task must not block startup in prune mode.
+export const retireChainstateTaskOnPrune = sdk.setupOnInit(async (effects) => {
+  if (await bitcoinConfFile.read((conf) => !!conf.prune).const(effects)) {
+    await sdk.action.clearTask(effects, reindexChainstateTaskId)
+  }
+})
