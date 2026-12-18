@@ -2,6 +2,13 @@ import { healthFns, TOML, utils } from '@start9labs/start-sdk'
 import { access, readFile, rename, rm, writeFile } from 'fs/promises'
 import { request } from 'node:https'
 import { socksHostId, socksPort } from 'tor-startos/startos/utils'
+import { reindexBlockchain as reindexBlockchainAction } from './actions/reindexBlockchain'
+import {
+  prunedChainstateReason,
+  reindexChainstate as reindexChainstateAction,
+  reindexChainstateTaskId,
+} from './actions/reindexChainstate'
+import { type FatalErrorKind, watchFatalErrors } from './fatalErrors'
 import { bitcoinConfFile } from './fileModels/bitcoin.conf'
 import { i2pdConfFile } from './fileModels/i2pd.conf'
 import { storeJson } from './fileModels/store.json'
@@ -136,6 +143,14 @@ const indexLabel = (name: string) =>
         ? i18n('Coinstats Index')
         : name
 
+const reindexReasons = {
+  'corrupt-block':
+    'Bitcoin found a corrupt block on disk. This may indicate failing hardware such as memory.',
+  'block-database': 'Bitcoin found unreadable or corrupt block data.',
+  chainstate: 'Bitcoin could not load its chainstate database.',
+  'pruned-chainstate': prunedChainstateReason,
+} as const satisfies Record<FatalErrorKind, string>
+
 export const main = sdk.setupMain(async ({ effects }) => {
   /**
    * ======================== Setup (optional) ========================
@@ -185,12 +200,46 @@ export const main = sdk.setupMain(async ({ effects }) => {
   // The StartOS Tor service owns the onion address and forwards inbound peers.
   const bitcoinArgs: string[] = [`-onion=${torSocks}`, '-listenonion=0']
 
+  // A chainstate-only rebuild queued before pruning was enabled is dropped.
+  const rebuildingChainstate =
+    !reindexBlockchain && reindexChainstate && !bitcoinConf.prune
   if (reindexBlockchain) {
     bitcoinArgs.push('-reindex')
-    await storeJson.merge(effects, { reindexBlockchain: false })
-  } else if (reindexChainstate) {
+  } else if (rebuildingChainstate) {
     bitcoinArgs.push('-reindex-chainstate')
-    await storeJson.merge(effects, { reindexChainstate: false })
+  }
+  if (reindexBlockchain || reindexChainstate) {
+    await storeJson.merge(effects, {
+      reindexBlockchain: false,
+      reindexChainstate: false,
+    })
+  }
+
+  // A critical task blocks startup until the user runs the reindex.
+  const raiseReindexTask = (kind: FatalErrorKind) => {
+    // Only a chainstate rebuild this service requested gets a task.
+    if (kind === 'pruned-chainstate' && !rebuildingChainstate) return
+    const reason = i18n(reindexReasons[kind])
+    const task =
+      kind === 'chainstate' && !bitcoinConf.prune
+        ? sdk.action.createOwnTask(
+            effects,
+            reindexChainstateAction,
+            'critical',
+            {
+              reason,
+              replayId: reindexChainstateTaskId,
+            },
+          )
+        : sdk.action.createOwnTask(
+            effects,
+            reindexBlockchainAction,
+            'critical',
+            {
+              reason,
+            },
+          )
+    task.catch((e) => console.error('Could not create the reindex task:', e))
   }
 
   const bitcoindSub = await sdk.SubContainer.eager(
@@ -323,6 +372,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       exec: {
         command: ['bitcoind', ...bitcoinArgs],
         sigtermTimeout: 300_000,
+        onStderr: watchFatalErrors(process.stderr, raiseReindexTask),
       },
       ready: {
         display: 'RPC',
