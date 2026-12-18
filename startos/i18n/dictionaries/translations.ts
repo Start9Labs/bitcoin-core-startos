@@ -320,6 +320,9 @@ export default {
     1966: 'I2PControl está desactivado',
     2005: '- Agregar nodo: conecta con estos nodos además de con los pares que Bitcoin encuentra por sí mismo.\n- Conectar: desactiva las conexiones salientes automáticas. Al guardar una configuración que ya está en modo Conectar, se conservan las entradas addnode añadidas manualmente en bitcoin.conf.',
     2006: 'Bitcoin olvida los pares que ha conocido y busca otros nuevos al iniciarse de nuevo, por lo que la conexión puede tardar más.',
+    2007: 'Bitcoin encontró un bloque dañado en el disco, lo que suele indicar un fallo de hardware, como la memoria. Ejecute Reindexar blockchain para reemplazar los datos dañados.',
+    2008: 'No se pueden leer los datos de bloques o la base de datos de bloques. Ejecute Reindexar blockchain para reconstruirla.',
+    2009: 'Es necesario reconstruir la base de datos chainstate. Ejecute Reindexar chainstate para reconstruirla.',
   } satisfies LangDict,
   de_DE: {
     // main.ts
@@ -640,6 +643,9 @@ export default {
     1966: 'I2PControl ist deaktiviert',
     2005: '- Knoten hinzufügen: verbindet sich zusätzlich zu den Peers, die Bitcoin selbst findet, mit diesen Knoten.\n- Verbinden: deaktiviert automatische ausgehende Verbindungen. Beim Speichern einer bestehenden Konfiguration im Modus Verbinden bleiben manuell eingetragene addnode-Einträge in bitcoin.conf erhalten.',
     2006: 'Bitcoin vergisst die Peers, die es kennengelernt hat, und sucht beim nächsten Start neue, daher kann der Verbindungsaufbau länger dauern.',
+    2007: 'Bitcoin hat einen beschädigten Block auf dem Datenträger gefunden, was meist auf defekte Hardware wie den Arbeitsspeicher hindeutet. Führen Sie „Blockchain neu indizieren“ aus, um die beschädigten Daten zu ersetzen.',
+    2008: 'Die Blockdaten oder die Blockdatenbank können nicht gelesen werden. Führen Sie „Blockchain neu indizieren“ aus, um sie neu aufzubauen.',
+    2009: 'Die Chainstate-Datenbank muss neu aufgebaut werden. Führen Sie „Chainstate neu indizieren“ aus, um sie neu aufzubauen.',
   } satisfies LangDict,
   pl_PL: {
     // main.ts
@@ -960,6 +966,9 @@ export default {
     1966: 'I2PControl jest wyłączony',
     2005: '- Dodaj węzeł: łączy się z tymi węzłami oprócz peerów, które Bitcoin znajduje sam.\n- Połącz: wyłącza automatyczne połączenia wychodzące. Zapisanie istniejącej konfiguracji w trybie Połącz zachowuje wpisy addnode dodane ręcznie w bitcoin.conf.',
     2006: 'Bitcoin zapomina poznane peery i przy następnym uruchomieniu szuka nowych, więc nawiązanie połączeń może potrwać dłużej.',
+    2007: 'Bitcoin znalazł na dysku uszkodzony blok, co zwykle wskazuje na awarię sprzętu, na przykład pamięci. Uruchom „Przeindeksuj blockchain”, aby zastąpić uszkodzone dane.',
+    2008: 'Nie można odczytać danych bloków ani bazy danych bloków. Uruchom „Przeindeksuj blockchain”, aby ją odbudować.',
+    2009: 'Bazę danych chainstate trzeba odbudować. Uruchom „Przeindeksuj chainstate”, aby ją odbudować.',
   } satisfies LangDict,
   fr_FR: {
     // main.ts
@@ -1280,5 +1289,8 @@ export default {
     1966: 'I2PControl est désactivé',
     2005: "- Ajouter un nœud : se connecte à ces nœuds en plus des pairs que Bitcoin trouve lui-même.\n- Connecter : désactive les connexions sortantes automatiques. L'enregistrement d'une configuration déjà en mode Connecter conserve les entrées addnode ajoutées manuellement dans bitcoin.conf.",
     2006: "Bitcoin oublie les pairs qu'il a appris et en cherche de nouveaux à son prochain démarrage ; la connexion peut donc prendre plus de temps.",
+    2007: 'Bitcoin a trouvé un bloc corrompu sur le disque, ce qui indique généralement une panne matérielle, par exemple de la mémoire. Exécutez « Réindexer la blockchain » pour remplacer les données corrompues.',
+    2008: 'Les données de blocs ou la base de données de blocs sont illisibles. Exécutez « Réindexer la blockchain » pour la reconstruire.',
+    2009: 'La base de données chainstate doit être reconstruite. Exécutez « Réindexer le chainstate » pour la reconstruire.',
   } satisfies LangDict,
 }

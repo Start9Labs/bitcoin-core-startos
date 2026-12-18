@@ -20,4 +20,5 @@ The service-log filter's drop list (`startos/i2pdLogFilter.ts`) matches exact i2
 ## Applying the bump
 
 1. Bump `VERSION` in `startos/manifest/index.ts` under `images.bitcoind.source.dockerBuild.buildArgs`.
-2. If upstream rotated release signers, update `PINNED_FINGERPRINTS` in `Dockerfile` and refresh the keys in `assets/release-keys/`.
+2. The build fails with `MISSING FROM <binary>: <message>` when the new release no longer prints one of the fatal errors in `startos/fatalErrorMessages.json`. Find the message's new wording in the release's source, replace it in that file, and update `test/fatalErrors.test.ts` to match.
+3. If upstream rotated release signers, update `PINNED_FINGERPRINTS` in `Dockerfile` and refresh the keys in `assets/release-keys/`.

@@ -1,0 +1,22 @@
+[
+  {
+    "message": "Corrupt block found indicating potential hardware failure",
+    "kind": "corrupt-block"
+  },
+  {
+    "message": "Failed to read block.",
+    "kind": "block-database"
+  },
+  {
+    "message": "Please restart with -reindex or -reindex-chainstate to recover",
+    "kind": "block-database"
+  },
+  {
+    "message": "Please restart with -reindex-chainstate",
+    "kind": "chainstate"
+  },
+  {
+    "message": "You will need to rebuild the database using -reindex-chainstate",
+    "kind": "chainstate"
+  }
+]

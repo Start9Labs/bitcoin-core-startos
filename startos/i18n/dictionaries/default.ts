@@ -312,6 +312,11 @@ const dict = {
   'The I2P router reported error ${code}': 1965,
   'I2PControl is disabled': 1966,
 
+  // main.ts (reindex tasks)
+  'Bitcoin found a corrupt block on disk, which usually points to failing hardware such as memory. Run Reindex Blockchain to replace the corrupt data.': 2007,
+  'The block data or block database cannot be read. Run Reindex Blockchain to rebuild it.': 2008,
+  'The chainstate database must be rebuilt. Run Reindex Chainstate to rebuild it.': 2009,
+
   // Common
   Configuration: 1800,
   Default: 2000,
