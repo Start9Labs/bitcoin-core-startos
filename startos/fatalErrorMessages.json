@@ -8,15 +8,15 @@
     "kind": "block-database"
   },
   {
-    "message": "Please restart with -reindex or -reindex-chainstate to recover",
+    "message": "Corrupted block database detected",
     "kind": "block-database"
   },
   {
-    "message": "Please restart with -reindex-chainstate",
+    "message": "Unsupported chainstate database format found",
     "kind": "chainstate"
   },
   {
-    "message": "You will need to rebuild the database using -reindex-chainstate",
+    "message": "Unable to replay blocks.",
     "kind": "chainstate"
   }
 ]
