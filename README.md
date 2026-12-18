@@ -236,13 +236,17 @@ Both are `visibility: 'hidden'` — not user-facing, and never something to tell
 
 ## Tasks
 
-One task, and it exists only to report a failure that happens after the action that caused it has already returned.
+Tasks report failures the user has to act on.
 
-| Task                   | Severity    | Raised when                                                       | Cleared when            |
-| ---------------------- | ----------- | ----------------------------------------------------------------- | ----------------------- |
-| Download UTXO Snapshot | `important` | A snapshot download or load fails; the error is the task's reason | The action is run again |
+| Task                   | Severity    | Raised when                                                                                       | Cleared when                             |
+| ---------------------- | ----------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Download UTXO Snapshot | `important` | A snapshot download or load fails; the error is the task's reason                                 | The action is run again                  |
+| Reindex Blockchain     | `critical`  | A corrupt or unreadable block, a corrupt block database, or a chainstate failure on a pruned node | The action is run                        |
+| Reindex Chainstate     | `critical`  | An unsupported chainstate format or failed replay on an unpruned node                             | The action is run, or pruning is enabled |
 
-`important` rather than `critical`, deliberately: a node without a snapshot syncs normally, so nothing should be blocked. The task can return — a second failed attempt raises it again with the new error.
+The snapshot task is `important`: a node without a snapshot syncs normally, so nothing should be blocked. It can return — a second failed attempt raises it again with the new error.
+
+The reindex tasks are `critical`: they block startup until the action is run. The watcher matches the specific Core diagnostics listed in `startos/fatalErrorMessages.json`. Generic advice to reindex can accompany a clock error and does not raise a task. Reindex Blockchain re-checks stored blocks, drops corrupt ones, and downloads replacements from peers. Reindex Chainstate reuses stored blocks and cannot repair a corrupt block. On a pruned node, chainstate failures prompt Reindex Blockchain instead, and enabling pruning clears a pending Reindex Chainstate task; the next start raises Reindex Blockchain if the error remains. If a Reindex Chainstate task survives enabling pruning, its action points the user to Reindex Blockchain instead of queuing a rebuild. Running Reindex Blockchain also clears a pending Reindex Chainstate task, and a queued full reindex replaces a queued chainstate rebuild. A chainstate rebuild still queued when pruning is enabled is dropped at the next start; if Core rejects one anyway (pruning set through an `includeconf` file), the task asks for Reindex Blockchain. A reindex action restarts Bitcoin only when it is running; one held stopped by a task starts on its own once the task clears.
 
 ## Health Checks
 
@@ -354,6 +358,8 @@ actions:
   - generate-rpc-dependent # hidden; driven by dependents
 tasks:
   - { action: assumeutxo, severity: important }
+  - { action: reindex-blockchain, severity: critical }
+  - { action: reindex-chainstate, severity: critical }
 health_checks:
   - bitcoind # the daemon's ready check, displayed "RPC"
   - sync-progress # displayed "Blockchain Sync"

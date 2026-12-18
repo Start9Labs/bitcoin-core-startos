@@ -69,6 +69,8 @@ If you publish the **Peer** interface through StartTunnel to keep your home IP p
 - **Reindex Chainstate** — rebuild just the chainstate from existing blocks (hidden on pruned nodes).
 - **Delete Peer List** / **Delete Transaction Index** / **Delete Coinstats Index** / **Delete Block Filter Index** — remove a corrupted peer list or index. The service must be stopped to run these; a deleted index is rebuilt on the next start if it is still enabled.
 
+When Bitcoin detects corrupt block data or a chainstate that needs rebuilding, StartOS may show a reindex task and keep Bitcoin stopped until you run it. If corrupt blocks keep returning, check the hardware, including memory and storage.
+
 ### Other actions
 
 - **Download UTXO Snapshot (assumeutxo)** — fast-sync from a recent UTXO snapshot; available while running, hidden once fully synced. The URL must be a direct `https://` link to a `.dat` snapshot file, and the download needs 10 GiB of free disk space. Bitcoin reaches the tip quickly, then downloads and validates the older blocks in the background; the **Background Validation** health check tracks that, and services that read the whole chain, such as Electrum servers, can't index until it finishes.
