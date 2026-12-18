@@ -2,7 +2,11 @@ import { StringDecoder } from 'node:string_decoder'
 import messages from './fatalErrorMessages.json'
 
 /** bitcoind diagnostics that warrant a blocking reindex task. */
-export type FatalErrorKind = 'corrupt-block' | 'block-database' | 'chainstate'
+export type FatalErrorKind =
+  | 'corrupt-block'
+  | 'block-database'
+  | 'chainstate'
+  | 'pruned-chainstate'
 
 // Generic recovery advice does not establish that a reindex is needed.
 const FATAL_ERRORS = messages as { message: string; kind: FatalErrorKind }[]

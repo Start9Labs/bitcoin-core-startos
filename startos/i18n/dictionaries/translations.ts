@@ -324,6 +324,7 @@ export default {
     2007: 'Bitcoin encontró un bloque dañado en el disco. Esto puede indicar un fallo de hardware, como la memoria.',
     2008: 'Bitcoin encontró datos de bloques ilegibles o dañados.',
     2009: 'Bitcoin no pudo cargar su base de datos chainstate.',
+    2010: 'La poda está activada, por lo que el chainstate solo puede reconstruirse con Reindexar blockchain.',
   } satisfies LangDict,
   de_DE: {
     // main.ts
@@ -648,6 +649,7 @@ export default {
     2007: 'Bitcoin hat einen beschädigten Block auf dem Datenträger gefunden. Das kann auf defekte Hardware wie den Arbeitsspeicher hindeuten.',
     2008: 'Bitcoin hat unlesbare oder beschädigte Blockdaten gefunden.',
     2009: 'Bitcoin konnte seine Chainstate-Datenbank nicht laden.',
+    2010: 'Pruning ist aktiviert, daher kann der Chainstate nur mit „Blockchain neu indizieren“ neu aufgebaut werden.',
   } satisfies LangDict,
   pl_PL: {
     // main.ts
@@ -972,6 +974,7 @@ export default {
     2007: 'Bitcoin znalazł uszkodzony blok na dysku. Może to wskazywać na awarię sprzętu, na przykład pamięci.',
     2008: 'Bitcoin znalazł nieczytelne lub uszkodzone dane bloków.',
     2009: 'Bitcoin nie mógł wczytać bazy danych chainstate.',
+    2010: 'Przycinanie jest włączone, więc chainstate można odbudować tylko przez „Przeindeksuj blockchain”.',
   } satisfies LangDict,
   fr_FR: {
     // main.ts
@@ -1296,5 +1299,6 @@ export default {
     2007: 'Bitcoin a trouvé un bloc corrompu sur le disque. Cela peut indiquer une panne matérielle, par exemple de la mémoire.',
     2008: 'Bitcoin a trouvé des données de blocs illisibles ou corrompues.',
     2009: 'Bitcoin n’a pas pu charger sa base de données chainstate.',
+    2010: 'L’élagage est activé : le chainstate ne peut être reconstruit qu’avec « Réindexer la blockchain ».',
   } satisfies LangDict,
 }
