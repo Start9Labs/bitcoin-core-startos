@@ -77,15 +77,15 @@ export default {
     501: 'Reconstruye las bases de datos de bloques y chainstate comenzando desde génesis. Si los bloques ya existen en disco, se utilizan en lugar de volver a descargarlos. Para nodos podados, esto significa descargar toda la blockchain nuevamente.',
     502: 'Los bloques que no estén almacenados en disco se volverán a descargar para reconstruir la base de datos. Si su nodo está podado, esta acción es equivalente a sincronizar el nodo desde cero, por lo que este proceso podría llevar semanas en hardware de gama baja.',
     503: 'Reindexar',
-    504: 'Reiniciando bitcoind con argumento -reindex',
-    505: 'La próxima vez que se inicie bitcoind se ejecutará con el argumento -reindex',
+    504: 'Reiniciando Bitcoin para reindexar la blockchain',
+    505: 'Bitcoin reindexará la blockchain la próxima vez que se inicie',
 
     // actions/reindexChainstate.ts
     600: 'Reindexar chainstate',
     601: "Reconstruye la base de datos chainstate usando datos de índice de bloques existentes; como el índice de bloques no se reconstruye, 'reindex_chainstate' debería ser estrictamente más rápido que 'reindex'. Esta acción solo debe usarse en caso de corrupción del chainstate; si los bloques almacenados en disco están corruptos, será necesario ejecutar la acción 'reindex'.",
     602: "Aunque más rápido que 'Reindex', 'Reindex Chainstate' aún puede tardar varios días o más en completarse.",
-    603: 'Reiniciando bitcoind con argumento -reindex-chainstate',
-    604: 'La próxima vez que se inicie bitcoind se ejecutará con el argumento -reindex-chainstate',
+    603: 'Reiniciando Bitcoin para reconstruir el chainstate',
+    604: 'Bitcoin reconstruirá el chainstate la próxima vez que se inicie',
 
     // actions/deletePeers.ts
     700: 'Eliminar lista de pares',
@@ -320,6 +320,10 @@ export default {
     1966: 'I2PControl está desactivado',
     2005: '- Agregar nodo: conecta con estos nodos además de con los pares que Bitcoin encuentra por sí mismo.\n- Conectar: desactiva las conexiones salientes automáticas. Al guardar una configuración que ya está en modo Conectar, se conservan las entradas addnode añadidas manualmente en bitcoin.conf.',
     2006: 'Bitcoin olvida los pares que ha conocido y busca otros nuevos al iniciarse de nuevo, por lo que la conexión puede tardar más.',
+    2007: 'Bitcoin encontró un bloque dañado en el disco. Esto puede indicar un fallo de hardware, como la memoria.',
+    2008: 'Bitcoin encontró datos de bloques ilegibles o dañados.',
+    2009: 'Bitcoin no pudo cargar su base de datos chainstate.',
+    2010: 'La poda está activada, por lo que el chainstate solo puede reconstruirse con Reindexar blockchain.',
   } satisfies LangDict,
   de_DE: {
     // main.ts
@@ -397,15 +401,15 @@ export default {
     501: 'Erstellt die Block- und Chainstate-Datenbanken ab Genesis neu. Wenn Blöcke bereits auf der Festplatte vorhanden sind, werden diese verwendet, anstatt erneut heruntergeladen zu werden. Für beschnittene Knoten bedeutet dies, die gesamte Blockchain erneut herunterzuladen.',
     502: 'Blöcke, die nicht auf der Festplatte gespeichert sind, werden erneut heruntergeladen, um die Datenbank neu zu erstellen. Wenn Ihr Knoten beschnitten ist, entspricht diese Aktion der Synchronisierung des Knotens von Grund auf, sodass dieser Prozess auf Low-End-Hardware Wochen dauern kann.',
     503: 'Neu indizieren',
-    504: 'Neustart von bitcoind mit -reindex-Argument',
-    505: 'Beim nächsten Start wird bitcoind mit dem -reindex-Argument ausgeführt',
+    504: 'Bitcoin wird neu gestartet, um die Blockchain neu zu indizieren',
+    505: 'Bitcoin indiziert die Blockchain beim nächsten Start neu',
 
     // actions/reindexChainstate.ts
     600: 'Chainstate neu indizieren',
     601: "Erstellt die Chainstate-Datenbank unter Verwendung vorhandener Blockindexdaten neu; da der Blockindex nicht neu erstellt wird, sollte 'reindex_chainstate' streng genommen schneller sein als 'reindex'. Diese Aktion sollte nur bei Chainstate-Beschädigung verwendet werden; wenn die auf der Festplatte gespeicherten Blöcke beschädigt sind, muss stattdessen die Aktion 'reindex' ausgeführt werden.",
     602: "Obwohl schneller als 'Reindex', kann 'Reindex Chainstate' immer noch mehrere Tage oder länger dauern.",
-    603: 'Neustart von bitcoind mit -reindex-chainstate-Argument',
-    604: 'Beim nächsten Start wird bitcoind mit dem -reindex-chainstate-Argument ausgeführt',
+    603: 'Bitcoin wird neu gestartet, um den Chainstate neu aufzubauen',
+    604: 'Bitcoin baut den Chainstate beim nächsten Start neu auf',
 
     // actions/deletePeers.ts
     700: 'Peer-Liste löschen',
@@ -640,6 +644,10 @@ export default {
     1966: 'I2PControl ist deaktiviert',
     2005: '- Knoten hinzufügen: verbindet sich zusätzlich zu den Peers, die Bitcoin selbst findet, mit diesen Knoten.\n- Verbinden: deaktiviert automatische ausgehende Verbindungen. Beim Speichern einer bestehenden Konfiguration im Modus Verbinden bleiben manuell eingetragene addnode-Einträge in bitcoin.conf erhalten.',
     2006: 'Bitcoin vergisst die Peers, die es kennengelernt hat, und sucht beim nächsten Start neue, daher kann der Verbindungsaufbau länger dauern.',
+    2007: 'Bitcoin hat einen beschädigten Block auf dem Datenträger gefunden. Das kann auf defekte Hardware wie den Arbeitsspeicher hindeuten.',
+    2008: 'Bitcoin hat unlesbare oder beschädigte Blockdaten gefunden.',
+    2009: 'Bitcoin konnte seine Chainstate-Datenbank nicht laden.',
+    2010: 'Pruning ist aktiviert, daher kann der Chainstate nur mit „Blockchain neu indizieren“ neu aufgebaut werden.',
   } satisfies LangDict,
   pl_PL: {
     // main.ts
@@ -717,15 +725,15 @@ export default {
     501: 'Przebudowuje bazy danych bloków i chainstate zaczynając od genezy. Jeśli bloki już istnieją na dysku, są używane zamiast ponownego pobierania. Dla przyciętych węzłów oznacza to ponowne pobranie całego blockchain.',
     502: 'Bloki, które nie są przechowywane na dysku, zostaną ponownie pobrane w celu przebudowy bazy danych. Jeśli Twój węzeł jest przycięty, ta akcja jest równoznaczna z synchronizacją węzła od zera, więc proces ten może zająć tygodnie na słabszym sprzęcie.',
     503: 'Przeindeksuj',
-    504: 'Ponowne uruchamianie bitcoind z argumentem -reindex',
-    505: 'Następnym razem bitcoind zostanie uruchomiony z argumentem -reindex',
+    504: 'Ponowne uruchamianie Bitcoin w celu przeindeksowania blockchain',
+    505: 'Bitcoin przeindeksuje blockchain przy następnym uruchomieniu',
 
     // actions/reindexChainstate.ts
     600: 'Przeindeksuj chainstate',
     601: "Przebudowuje bazę danych chainstate używając istniejących danych indeksu bloków; ponieważ indeks bloków nie jest przebudowywany, 'reindex_chainstate' powinien być ściśle szybszy niż 'reindex'. Ta akcja powinna być używana tylko w przypadku uszkodzenia chainstate; jeśli bloki przechowywane na dysku są uszkodzone, zamiast tego należy uruchomić akcję 'reindex'.",
     602: "Chociaż szybsze niż 'Reindex', 'Reindex Chainstate' może nadal zająć kilka dni lub więcej.",
-    603: 'Ponowne uruchamianie bitcoind z argumentem -reindex-chainstate',
-    604: 'Następnym razem bitcoind zostanie uruchomiony z argumentem -reindex-chainstate',
+    603: 'Ponowne uruchamianie Bitcoin w celu odbudowy chainstate',
+    604: 'Bitcoin odbuduje chainstate przy następnym uruchomieniu',
 
     // actions/deletePeers.ts
     700: 'Usuń listę peerów',
@@ -960,6 +968,10 @@ export default {
     1966: 'I2PControl jest wyłączony',
     2005: '- Dodaj węzeł: łączy się z tymi węzłami oprócz peerów, które Bitcoin znajduje sam.\n- Połącz: wyłącza automatyczne połączenia wychodzące. Zapisanie istniejącej konfiguracji w trybie Połącz zachowuje wpisy addnode dodane ręcznie w bitcoin.conf.',
     2006: 'Bitcoin zapomina poznane peery i przy następnym uruchomieniu szuka nowych, więc nawiązanie połączeń może potrwać dłużej.',
+    2007: 'Bitcoin znalazł uszkodzony blok na dysku. Może to wskazywać na awarię sprzętu, na przykład pamięci.',
+    2008: 'Bitcoin znalazł nieczytelne lub uszkodzone dane bloków.',
+    2009: 'Bitcoin nie mógł wczytać bazy danych chainstate.',
+    2010: 'Przycinanie jest włączone, więc chainstate można odbudować tylko przez „Przeindeksuj blockchain”.',
   } satisfies LangDict,
   fr_FR: {
     // main.ts
@@ -1037,15 +1049,15 @@ export default {
     501: "Reconstruit les bases de données de blocs et de chainstate à partir de la genèse. Si les blocs existent déjà sur le disque, ceux-ci sont utilisés plutôt que d'\u00eatre téléchargés à nouveau. Pour les n\u0153uds élagués, cela signifie télécharger à nouveau l'ensemble de la blockchain.",
     502: 'Les blocs non stockés sur le disque seront téléchargés à nouveau pour reconstruire la base de données. Si votre n\u0153ud est élagué, cette action équivaut à synchroniser le n\u0153ud à partir de zéro, ce processus pourrait donc prendre des semaines sur du matériel bas de gamme.',
     503: 'Réindexer',
-    504: "Redémarrage de bitcoind avec l'argument -reindex",
-    505: "La prochaine fois que bitcoind est démarré, il sera exécuté avec l'argument -reindex",
+    504: 'Redémarrage de Bitcoin pour réindexer la blockchain',
+    505: 'Bitcoin réindexera la blockchain à son prochain démarrage',
 
     // actions/reindexChainstate.ts
     600: 'Réindexer le chainstate',
     601: "Reconstruit la base de données chainstate en utilisant les données d'index de bloc existantes ; comme l'index de bloc n'est pas reconstruit, 'reindex_chainstate' devrait être strictement plus rapide que 'reindex'. Cette action ne doit être utilisée qu'en cas de corruption du chainstate ; si les blocs stockés sur le disque sont corrompus, l'action 'reindex' devra être exécutée à la place.",
     602: "Bien que plus rapide que 'Reindex', 'Reindex Chainstate' peut encore prendre plusieurs jours ou plus pour se terminer.",
-    603: "Redémarrage de bitcoind avec l'argument -reindex-chainstate",
-    604: "La prochaine fois que bitcoind est démarré, il sera exécuté avec l'argument -reindex-chainstate",
+    603: 'Redémarrage de Bitcoin pour reconstruire le chainstate',
+    604: 'Bitcoin reconstruira le chainstate à son prochain démarrage',
 
     // actions/deletePeers.ts
     700: 'Supprimer la liste des pairs',
@@ -1280,5 +1292,9 @@ export default {
     1966: 'I2PControl est désactivé',
     2005: "- Ajouter un nœud : se connecte à ces nœuds en plus des pairs que Bitcoin trouve lui-même.\n- Connecter : désactive les connexions sortantes automatiques. L'enregistrement d'une configuration déjà en mode Connecter conserve les entrées addnode ajoutées manuellement dans bitcoin.conf.",
     2006: "Bitcoin oublie les pairs qu'il a appris et en cherche de nouveaux à son prochain démarrage ; la connexion peut donc prendre plus de temps.",
+    2007: 'Bitcoin a trouvé un bloc corrompu sur le disque. Cela peut indiquer une panne matérielle, par exemple de la mémoire.',
+    2008: 'Bitcoin a trouvé des données de blocs illisibles ou corrompues.',
+    2009: 'Bitcoin n’a pas pu charger sa base de données chainstate.',
+    2010: 'L’élagage est activé : le chainstate ne peut être reconstruit qu’avec « Réindexer la blockchain ».',
   } satisfies LangDict,
 }

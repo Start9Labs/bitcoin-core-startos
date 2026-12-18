@@ -1,4 +1,5 @@
-import { storeJson } from '../fileModels/store.json'
+import { scheduleReindex } from '../fileModels/store.json'
+import { reindexChainstateTaskId } from './reindexChainstate'
 import { sdk } from '../sdk'
 import { i18n } from '../i18n'
 
@@ -22,21 +23,14 @@ export const reindexBlockchain = sdk.Action.withoutInput(
 
   // execution function
   async ({ effects }) => {
-    await storeJson.merge(effects, {
-      reindexBlockchain: true,
-      fullySynced: false,
-    })
+    const restarted = await scheduleReindex(effects, 'blockchain')
+    await sdk.action.clearTask(effects, reindexChainstateTaskId)
 
-    const status = await sdk
-      .getStatus(effects, { packageId: 'bitcoind' })
-      .once()
-
-    if (status?.desired.main === 'running') {
-      await sdk.restart(effects)
+    if (restarted) {
       return {
         version: '1',
         title: i18n('Success'),
-        message: i18n('Restarting bitcoind with -reindex argument'),
+        message: i18n('Restarting Bitcoin to reindex the blockchain'),
         result: null,
       }
     }
@@ -45,7 +39,7 @@ export const reindexBlockchain = sdk.Action.withoutInput(
       version: '1',
       title: i18n('Success'),
       message: i18n(
-        'The next time bitcoind is started it will be run with the -reindex argument',
+        'Bitcoin will reindex the blockchain the next time it starts',
       ),
       result: null,
     }
