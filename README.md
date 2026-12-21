@@ -42,6 +42,7 @@ The node binary does not come from a registry. The repo's own `Dockerfile` downl
 | Image         | Built from `Dockerfile` — upstream Guix release binaries on `debian:stable-slim` |
 | Architectures | x86_64, aarch64, riscv64                                                         |
 | Entrypoint    | `bitcoind`                                                                       |
+| Environment   | `MALLOC_ARENA_MAX=1` for the node daemon, per Core's `doc/reduce-memory.md`      |
 
 Verification is a signer quorum rather than a single trusted key: `SHA256SUMS.asc` must carry good signatures from a quorum of **distinct** signers holding keys committed under `assets/release-keys/`, counted by primary fingerprint so that one signer's subkeys cannot vote twice, and the keyring is asserted equal to the pinned set so a stray key cannot join the count. Only then is the tarball checked against `SHA256SUMS`. The runtime image adds `curl` (the snapshot download shells out to it), `jq`, `yq`, `tini`, and `e2fsprogs`.
 
@@ -327,7 +328,8 @@ file_models:
   - /root/.bitcoin/bitcoin.conf
   - /root/.bitcoin/store.json
   - /home/i2pd/data/i2pd.conf
-startos_managed_env_vars: []
+startos_managed_env_vars:
+  - MALLOC_ARENA_MAX # the node daemon only
 dependencies:
   - tor # optional; a running dependency only when onion connectivity is configured
 interfaces:
