@@ -198,15 +198,16 @@ export const main = sdk.setupMain(async ({ effects }) => {
   // A chainstate-only rebuild queued before pruning was enabled is dropped.
   const rebuildingChainstate =
     !reindexBlockchain && reindexChainstate && !bitcoinConf.prune
-  if (reindexBlockchain) {
-    bitcoinArgs.push('-reindex')
-  } else if (rebuildingChainstate) {
-    bitcoinArgs.push('-reindex-chainstate')
+  if (reindexBlockchain || rebuildingChainstate) {
+    bitcoinArgs.push(reindexBlockchain ? '-reindex' : '-reindex-chainstate')
+    // A sync completing after the request was queued can have set this again.
+    store.fullySynced = false
   }
   if (reindexBlockchain || reindexChainstate) {
     await storeJson.merge(effects, {
       reindexBlockchain: false,
       reindexChainstate: false,
+      fullySynced: store.fullySynced,
     })
   }
 
@@ -367,10 +368,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       exec: {
         command: ['bitcoind', ...bitcoinArgs],
         // One arena slows block validation, so a sync or reindex runs without it.
-        env:
-          store.fullySynced && !reindexBlockchain && !rebuildingChainstate
-            ? { MALLOC_ARENA_MAX: '1' }
-            : undefined,
+        env: store.fullySynced ? { MALLOC_ARENA_MAX: '1' } : undefined,
         sigtermTimeout: 300_000,
         onStderr: watchFatalErrors(process.stderr, raiseReindexTask),
       },
