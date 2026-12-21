@@ -371,6 +371,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       subcontainer: bitcoindSub,
       exec: {
         command: ['bitcoind', ...bitcoinArgs],
+        env: { MALLOC_ARENA_MAX: '1' },
         sigtermTimeout: 300_000,
         onStderr: watchFatalErrors(process.stderr, raiseReindexTask),
       },
