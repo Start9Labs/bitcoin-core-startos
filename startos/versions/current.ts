@@ -4,15 +4,15 @@ export const current = VersionInfo.of({
   version: '29.5:19',
   releaseNotes: {
     en_US:
-      'Initial sync and reindexing are faster. The reduced memory use applies from the first restart after the sync completes.',
+      'Initial sync is faster. The reduced memory use applies from the first restart after the sync completes.',
     es_ES:
-      'La sincronización inicial y la reindexación son más rápidas. El menor uso de memoria se aplica desde el primer reinicio tras completarse la sincronización.',
+      'La sincronización inicial es más rápida. El menor uso de memoria se aplica desde el primer reinicio tras completarse la sincronización.',
     de_DE:
-      'Die erste Synchronisierung und die Neuindizierung sind schneller. Der geringere Speicherbedarf gilt ab dem ersten Neustart nach Abschluss der Synchronisierung.',
+      'Die erste Synchronisierung ist schneller. Der geringere Speicherbedarf gilt ab dem ersten Neustart nach Abschluss der Synchronisierung.',
     pl_PL:
-      'Początkowa synchronizacja i przeindeksowanie są szybsze. Mniejsze zużycie pamięci obowiązuje od pierwszego restartu po zakończeniu synchronizacji.',
+      'Początkowa synchronizacja jest szybsza. Mniejsze zużycie pamięci obowiązuje od pierwszego restartu po zakończeniu synchronizacji.',
     fr_FR:
-      "La synchronisation initiale et la réindexation sont plus rapides. La réduction de l'utilisation de la mémoire s'applique dès le premier redémarrage après la fin de la synchronisation.",
+      "La synchronisation initiale est plus rapide. La réduction de l'utilisation de la mémoire s'applique dès le premier redémarrage après la fin de la synchronisation.",
   },
   migrations: {
     up: async () => {},
