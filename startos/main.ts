@@ -366,7 +366,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
       subcontainer: bitcoindSub,
       exec: {
         command: ['bitcoind', ...bitcoinArgs],
-        env: { MALLOC_ARENA_MAX: '1' },
+        // One arena slows block validation, so a sync or reindex runs without it.
+        env:
+          store.fullySynced && !reindexBlockchain && !rebuildingChainstate
+            ? { MALLOC_ARENA_MAX: '1' }
+            : undefined,
         sigtermTimeout: 300_000,
         onStderr: watchFatalErrors(process.stderr, raiseReindexTask),
       },
