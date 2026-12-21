@@ -1,18 +1,18 @@
 import { VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '30.5:12',
+  version: '30.5:13',
   releaseNotes: {
     en_US:
-      'Bitcoin uses less memory, especially after running for a long time.',
+      'Initial sync is faster. The reduced memory use applies from the first restart after the sync completes.',
     es_ES:
-      'Bitcoin usa menos memoria, sobre todo tras mucho tiempo en funcionamiento.',
+      'La sincronización inicial es más rápida. El menor uso de memoria se aplica desde el primer reinicio tras completarse la sincronización.',
     de_DE:
-      'Bitcoin benötigt weniger Arbeitsspeicher, besonders nach längerer Laufzeit.',
+      'Die erste Synchronisierung ist schneller. Der geringere Speicherbedarf gilt ab dem ersten Neustart nach Abschluss der Synchronisierung.',
     pl_PL:
-      'Bitcoin zużywa mniej pamięci, zwłaszcza po długim czasie działania.',
+      'Początkowa synchronizacja jest szybsza. Mniejsze zużycie pamięci obowiązuje od pierwszego restartu po zakończeniu synchronizacji.',
     fr_FR:
-      'Bitcoin utilise moins de mémoire, surtout après une longue période de fonctionnement.',
+      "La synchronisation initiale est plus rapide. La réduction de l'utilisation de la mémoire s'applique dès le premier redémarrage après la fin de la synchronisation.",
   },
   migrations: {
     up: async () => {},
