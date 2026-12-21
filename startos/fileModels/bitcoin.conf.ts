@@ -5,7 +5,8 @@ import { isDeepStrictEqual } from 'util'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
-  i2PSamAddress,
+  bundledI2pSam,
+  i2pSam,
   peerPortInternal,
   peerPortLocal,
   peerPortOnionLoopback,
@@ -162,7 +163,7 @@ export const shape = z.looseObject({
   connect: iniStringArray,
   noconnect: z.enum(['0', '1']).optional().catch(undefined),
   addnode: iniStringArray,
-  i2psam: z.literal(i2PSamAddress).optional().catch(undefined),
+  i2psam: z.enum([i2pSam, bundledI2pSam]).optional().catch(undefined),
 
   // ZMQ
   zmqpubrawblock: iniString,
@@ -501,14 +502,14 @@ export const fullConfigSpec = sdk.InputSpec.of({
   onlynet: Value.multiselect({
     name: i18n('Onlynet'),
     description: i18n(
-      'Make automatic outbound connections only to the selected networks; with none selected, Bitcoin uses them all. Inbound and manual connections are not affected.\n- ipv4, ipv6: clearnet peers\n- onion (Tor): needs the Tor service\n- i2p: needs the I2P SAM Proxy',
+      'Make automatic outbound connections only to the selected networks; with none selected, Bitcoin uses them all. Inbound and manual connections are not affected.\n- ipv4, ipv6: clearnet peers\n- onion (Tor): needs the Tor service\n- i2p: needs I2P enabled and the I2Pd service',
     ),
     values: Object.fromEntries(
       validNets.map((n) => [n, n === 'onion' ? 'onion (Tor)' : n]),
     ) as Record<ValidNets, string>,
     default: [],
     footnote: i18n(
-      'i2p requires the I2P SAM Proxy: while the proxy is disabled it is dropped from your selection, and it cannot be your only selected network.',
+      'i2p needs I2P enabled: while I2P is disabled it is dropped from your selection, and it cannot be your only selected network.',
     ),
   }),
   v2transport: Value.triState({
@@ -527,7 +528,7 @@ export const fullConfigSpec = sdk.InputSpec.of({
     default: null,
     footnote: `${i18n('Default')}: false`,
     warning: i18n(
-      'Requires Tor or I2P to actually be reachable: I2P is enabled by default, while Tor requires the Tor service to be installed and running. While neither is reachable, transactions submitted this way are retried but never reach the network.',
+      'Requires Tor or I2P to actually be reachable: each needs its own service, Tor or I2Pd, installed and running. While neither is reachable, transactions submitted this way are retried but never reach the network.',
     ),
   }),
   connectpeer: Value.union({
@@ -936,7 +937,7 @@ function formToFile(
     v2transport: v2transport ?? undefined,
     privatebroadcast: privatebroadcast ?? undefined,
     onlynet: onlynetOut.length ? onlynetOut : undefined,
-    i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
+    i2psam: keepsI2p && !dropI2p ? i2pSam : raw?.i2psam,
     connect: connect?.length ? connect : undefined,
     // Older package revisions cannot read connect=0.
     noconnect: keepsDoubleNegative
@@ -1046,3 +1047,12 @@ export const bitcoinConfFile = FileHelper.string(
     },
   },
 )
+
+/** Whether bitcoind should reach I2P: switched on, and not excluded by Onlynet. */
+export function usesI2p(conf: {
+  raw?: { i2psam?: string }
+  onlynet?: readonly (string | undefined)[] | string
+}): boolean {
+  const onlynet = [conf.onlynet ?? []].flat()
+  return !!conf.raw?.i2psam && (!onlynet.length || onlynet.includes('i2p'))
+}

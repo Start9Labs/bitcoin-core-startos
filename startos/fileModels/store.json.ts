@@ -8,6 +8,7 @@ export const shape = z.looseObject({
   snapshotInUse: z.boolean().catch(false),
   enableIpc: z.boolean().catch(false),
   reattachPeerOnions: z.boolean().catch(false),
+  i2pAddress: z.string().nullable().catch(null),
 })
 
 export const storeJson = FileHelper.json(

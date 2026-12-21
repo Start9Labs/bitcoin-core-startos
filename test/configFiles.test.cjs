@@ -7,11 +7,8 @@ const { test } = require('node:test')
 const {
   bitcoinConfFile,
   fullConfigSpec,
+  usesI2p,
 } = require('../startos/fileModels/bitcoin.conf.ts')
-const {
-  i2pdConfFile,
-  readI2pControlPassword,
-} = require('../startos/fileModels/i2pd.conf.ts')
 
 for (const setting of ['connect=', 'connect=0', 'noconnect=1', 'noconnect=']) {
   test(`${setting} disables automatic peers across unrelated writes`, async (t) => {
@@ -445,17 +442,27 @@ for (const suffix of ['', 'noconnect=0\n']) {
   })
 }
 
-test('I2PControl sees literal quotes written around a password containing =', () => {
-  const config = i2pdConfFile.validate({
-    i2pcontrol: { password: 'test=value' },
-  })
-  const text = i2pdConfFile.writeData(config)
-  assert.equal(readI2pControlPassword(text), '"test=value"')
+test('reads the bundled router address so init can convert it', () => {
+  const read = (text) => bitcoinConfFile.validate(bitcoinConfFile.readData(text))
+  assert.equal(read('i2psam=127.0.0.1:7656\n').raw.i2psam, '127.0.0.1:7656')
+  assert.equal(read('i2psam=10.0.3.1:7656\n').raw.i2psam, undefined)
 })
 
-test('I2PControl reads a hand-written password up to the comment', () => {
-  const text =
-    '[http]\npassword=not-this\n[i2pcontrol] # health probe\npassword = value=1  # comment\n'
-  assert.equal(readI2pControlPassword(text), 'value=1')
-  assert.equal(readI2pControlPassword('i2pcontrol.password=\n'), '')
+test('an I2P-only node gets I2P back rather than clearnet', () => {
+  const conf = bitcoinConfFile.validate(
+    bitcoinConfFile.readData('onlynet=i2p\n'),
+  )
+  const text = bitcoinConfFile.writeData(conf)
+  assert.match(text, /^onlynet=i2p$/m)
+  assert.match(text, /^i2psam=startos\.internal:7656$/m)
+})
+
+test('Onlynet decides whether an enabled I2P is used', () => {
+  const uses = (text) =>
+    usesI2p(bitcoinConfFile.validate(bitcoinConfFile.readData(text)))
+  const on = 'i2psam=startos.internal:7656\n'
+  assert.equal(uses(''), false)
+  assert.equal(uses(on), true)
+  assert.equal(uses(`${on}onlynet=onion\n`), false)
+  assert.equal(uses(`${on}onlynet=onion\nonlynet=i2p\n`), true)
 })

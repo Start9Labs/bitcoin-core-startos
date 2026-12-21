@@ -31,3 +31,24 @@ export const torDescription = {
   fr_FR:
     "Requis pour la connectivité .onion entre pairs, onlynet=onion, ou lorsqu'une adresse Tor est demandée.",
 }
+
+export const i2pdDescription = {
+  en_US: 'Required to connect to peers over I2P.',
+  es_ES: 'Requerido para conectarse a pares a través de I2P.',
+  de_DE: 'Erforderlich, um Peers über I2P zu erreichen.',
+  pl_PL: 'Wymagany do łączenia się z peerami przez I2P.',
+  fr_FR: 'Requis pour se connecter à des pairs via I2P.',
+}
+
+export const i2pMoved = {
+  en_US:
+    '**I2P is moving to its own service.** This update removes the I2P router built into Bitcoin. If your node uses I2P, it will be off after the update until you turn it back on and install **I2Pd** from the marketplace; a task on Bitcoin will walk you through it. If I2Pd is already installed, or Onlynet includes i2p, I2P stays on and needs I2Pd running.\n\nYour node keeps its I2P address. Tor and clearnet are not affected.',
+  es_ES:
+    '**I2P pasa a su propio servicio.** Esta actualización elimina el enrutador I2P integrado en Bitcoin. Si su nodo usa I2P, quedará desactivado tras la actualización hasta que lo vuelva a activar e instale **I2Pd** desde el marketplace; una tarea en Bitcoin le guiará. Si I2Pd ya está instalado, u Onlynet incluye i2p, I2P sigue activado y necesita I2Pd en ejecución.\n\nSu nodo conserva su dirección I2P. Tor y clearnet no se ven afectados.',
+  de_DE:
+    '**I2P wird ein eigener Dienst.** Dieses Update entfernt den in Bitcoin eingebauten I2P-Router. Wenn Ihr Knoten I2P nutzt, ist es nach dem Update ausgeschaltet, bis Sie es wieder einschalten und **I2Pd** aus dem Marktplatz installieren; eine Aufgabe bei Bitcoin führt Sie hindurch. Wenn I2Pd bereits installiert ist oder Onlynet i2p enthält, bleibt I2P eingeschaltet und benötigt den laufenden Dienst I2Pd.\n\nIhr Knoten behält seine I2P-Adresse. Tor und Clearnet sind nicht betroffen.',
+  pl_PL:
+    '**I2P przechodzi do osobnej usługi.** Ta aktualizacja usuwa router I2P wbudowany w Bitcoina. Jeśli Twój węzeł używa I2P, po aktualizacji będzie ono wyłączone, dopóki nie włączysz go ponownie i nie zainstalujesz **I2Pd** z marketplace; poprowadzi Cię zadanie w usłudze Bitcoin. Jeśli I2Pd jest już zainstalowany albo Onlynet zawiera i2p, I2P pozostaje włączone i wymaga działającej usługi I2Pd.\n\nWęzeł zachowuje swój adres I2P. Tor i clearnet działają bez zmian.',
+  fr_FR:
+    '**I2P devient un service à part.** Cette mise à jour retire le routeur I2P intégré à Bitcoin. Si votre nœud utilise I2P, il sera désactivé après la mise à jour jusqu’à ce que vous le réactiviez et installiez **I2Pd** depuis le marketplace ; une tâche dans Bitcoin vous guidera. Si I2Pd est déjà installé, ou si Onlynet contient i2p, I2P reste activé et nécessite I2Pd en cours d’exécution.\n\nVotre nœud conserve son adresse I2P. Tor et le clearnet ne sont pas concernés.',
+}
