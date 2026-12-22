@@ -7,8 +7,8 @@ const { test } = require('node:test')
 const {
   bitcoinConfFile,
   fullConfigSpec,
+  usesI2p,
 } = require('../startos/fileModels/bitcoin.conf.ts')
-const { i2pdConfFile } = require('../startos/fileModels/i2pd.conf.ts')
 
 const peerDirectives = (text) =>
   text.match(/^(?:noconnect|connect|addnode)=.*$/gm) ?? []
@@ -374,45 +374,34 @@ for (const [peers, expected] of [
   })
 }
 
-for (const [name, contents, password] of [
-  [
-    'literal punctuation',
-    '[i2pcontrol]\nport=17650\npassword=literal=;value\n',
-    'literal=;value',
-  ],
-  [
-    'an existing quoted password',
-    '[i2pcontrol]\nport=17650\npassword="literal=value"\n',
-    '"literal=value"',
-  ],
-  [
-    'the effective password before a hash comment',
-    '[i2pcontrol]\nport=17650\npassword="literal=value#comment"\n',
-    '"literal=value',
-  ],
-  [
-    'dotted keys and a boolean-looking password',
-    'i2pcontrol.port=17650\ni2pcontrol.password=false\n',
-    'false',
-  ],
-]) {
-  test(`i2pd.conf preserves ${name} through an init merge`, async (t) => {
-    const dir = await mkdtemp(join(tmpdir(), 'i2pd-conf-'))
-    t.after(() => rm(dir, { recursive: true, force: true }))
-    const path = join(dir, 'i2pd.conf')
-    const conf = i2pdConfFile.withPath(path)
-    await writeFile(path, contents + '[persist]\nnetdbinterval=90\n')
+test('writes the I2P setting that bundled-router releases can read', () => {
+  const conf = bitcoinConfFile.validate(
+    bitcoinConfFile.readData(
+      'i2psam=127.0.0.1:7656\nonlynet=onion\nonlynet=i2p\n',
+    ),
+  )
+  const text = bitcoinConfFile.writeData(conf)
+  assert.match(text, /^i2psam=127\.0\.0\.1:7656$/m)
+  assert.match(text, /^onlynet=onion$/m)
+  assert.match(text, /^onlynet=i2p$/m)
+})
 
-    const before = (await conf.read().once()).i2pcontrol
-    assert.equal(before.password, password)
-    assert.equal(before.port, 17650)
+test('an I2P-only node gets I2P back rather than clearnet', () => {
+  const conf = bitcoinConfFile.validate(
+    bitcoinConfFile.readData('onlynet=i2p\n'),
+  )
+  const text = bitcoinConfFile.writeData(conf)
+  assert.match(text, /^onlynet=i2p$/m)
+  assert.match(text, /^i2psam=127\.0\.0\.1:7656$/m)
+})
 
-    await conf.merge({}, {})
-
-    const text = await readFile(path, 'utf8')
-    assert.ok(text.includes('[i2pcontrol]\n'))
-    assert.ok(text.split('\n').includes(`password=${password}`))
-    assert.ok(text.includes('[persist]\nnetdbinterval=90\n'))
-    assert.deepEqual((await conf.read().once()).i2pcontrol, before)
-  })
-}
+test('Onlynet decides whether an enabled I2P is used', () => {
+  const uses = (text) =>
+    usesI2p(bitcoinConfFile.validate(bitcoinConfFile.readData(text)))
+  const on = 'i2psam=127.0.0.1:7656\n'
+  assert.equal(uses(''), false)
+  assert.equal(uses(on), true)
+  assert.equal(uses(`${on}onlynet=onion\n`), false)
+  assert.equal(uses(`${on}onlynet=cjdns\n`), false)
+  assert.equal(uses(`${on}onlynet=onion\nonlynet=i2p\n`), true)
+})

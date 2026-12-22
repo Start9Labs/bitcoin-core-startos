@@ -7,7 +7,6 @@ import { sdk } from './sdk'
 export const rpcHostId = 'rpc'
 export const peerHostId = 'peer'
 export const zmqHostId = 'zmq'
-export const i2pConsoleHostId = 'i2p-console'
 
 /**
  * The whitelisted p2p listener, for services on the LXC bridge. Bound without
@@ -61,12 +60,8 @@ export const rpcCookieName = '.cookie'
 /** bitcoind's `prune` setting, `0` when unpruned. */
 export const rpcPruneName = 'prune'
 
-export const i2pSamPort = 7656
-export const i2pUiPort = 7070
-export const i2pControlPort = 7650
-export const i2pSocksPort = 4447
-
-export const i2PSamAddress = `127.0.0.1:${i2pSamPort}`
+/** The I2P setting older releases and flavors can read. Startup overrides it when I2Pd is bound. */
+export const i2PSamAddress = '127.0.0.1:7656'
 
 export const bitcoinMounts = sdk.Mounts.of().mountVolume({
   volume: sdk.volumes.main,
@@ -98,6 +93,7 @@ export type GetNetworkInfo = {
   connections: number
   connections_in: number
   connections_out: number
+  localaddresses: { address: string; port: number; score: number }[]
 }
 
 export type GetBlockchainInfo = {

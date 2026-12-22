@@ -1,5 +1,4 @@
 import { VersionInfo } from '@start9labs/start-sdk'
-import { i2pdConfFile } from '../fileModels/i2pd.conf'
 
 export const v_29_4_12 = VersionInfo.of({
   version: '29.4:12',
@@ -46,26 +45,7 @@ export const v_29_4_12 = VersionInfo.of({
 - Autres correctifs et améliorations internes.`,
   },
   migrations: {
-    up: async ({ effects }) => {
-      // Move the i2pd router off the two old shipped defaults, once: the
-      // 'L' bandwidth class, and relaying transit for other I2P users. A
-      // hand-set value is indistinguishable from the default it replaced,
-      // so both are moved and both are disclosed in the release notes.
-      // Rationale: fileModels/i2pd.conf.ts. Guarded twice: the read is
-      // null-safe for legacy paths where i2pd.conf does not exist yet, and
-      // the whole step is try/caught because neither move is worth
-      // aborting an update over — an unreadable or unwritable i2pd.conf
-      // just skips it.
-      try {
-        const conf = await i2pdConfFile.read().once()
-        await i2pdConfFile.merge(effects, {
-          ...(conf?.bandwidth === 'L' && { bandwidth: 'O' as const }),
-          ...(conf?.notransit === false && { notransit: true }),
-        })
-      } catch (e) {
-        console.error('i2pd router defaults not moved:', e)
-      }
-    },
+    up: async () => {},
     down: async ({ effects }) => {},
   },
 }).satisfies('28.4:25')
