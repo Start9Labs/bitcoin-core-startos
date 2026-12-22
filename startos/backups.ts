@@ -18,5 +18,7 @@ export const { createBackup, restoreInit } = sdk.setupBackups(async () =>
     })
     .setPreBackup(() =>
       assertWalletsOutside(sdk.volumes.main.path, excludedDataDirs),
-    ),
+    )
+    // Older backup images fail to restore without this directory.
+    .addVolume('i2pd', { options: { delete: false, exclude: ['/*'] } }),
 )

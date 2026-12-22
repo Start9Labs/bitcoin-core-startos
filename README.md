@@ -56,11 +56,12 @@ Four oneshots bracket the daemons. `nocow` sets the btrfs no-COW attribute on ev
 
 ## Volume and Data Layout
 
-Two volumes. Everything Bitcoin Core writes lives in one; dependents read the other.
+Three volumes. Everything Bitcoin Core writes lives in one, dependents read another, and nothing running uses the third.
 
 | Volume   | Mount Point      | Purpose                                                                                                                                          |
 | -------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `main`   | `/root/.bitcoin` | The bitcoind data directory — `bitcoin.conf`, `blocks/`, `chainstate/`, `indexes/`, `wallets/`, `peers.dat`, the RPC `.cookie`, and `store.json` |
+| `i2pd` | — | The router earlier releases bundled. No daemon mounts it; a rollback uses it again, so the `28.4:25` migration still updates its two old defaults |
 | `public` | —                | Copies of the RPC cookie (`.cookie`) and the `prune` setting for dependents. Not mounted by bitcoind; not backed up                              |
 
 **Dependents mount the `public` volume (`rpcVolumeId`), never `main`**, which holds the wallets. `publish-rpc` writes `.cookie` (`rpcCookieName`, mode 0600) and `prune` (`rpcPruneName`, bitcoind's `prune` setting, `0` when unpruned) each time `bitcoind` becomes ready, each through a temp file and a rename; the published cookie is removed at the start of every run, so its absence means Bitcoin is down. Mount the volume, never a file in it: a file mount keeps the copy of the start it was made on.
@@ -117,7 +118,7 @@ An unrelated save preserves the block filter index’s all-types or named-filter
 
 ### store.json
 
-StartOS-side state, none of it upstream configuration. `reindexBlockchain` and `reindexChainstate` are one-shot flags: the next start converts each into a bitcoind argument and clears it. `fullySynced` gates the Sync Complete notification, and `snapshotInUse` records that a UTXO snapshot is loaded. `reattachPeerOnions` keeps the legacy peer-address migration pending until a compatible Tor and an enabled peer binding are available. `i2pAddress` is the I2P address bitcoind last served, which init reports to I2Pd. `standaloneI2pConfigured` records whether this data directory has adopted the separate I2Pd service, so a later init does not offer the conversion again just because I2Pd was removed.
+StartOS-side state, none of it upstream configuration. `reindexBlockchain` and `reindexChainstate` are one-shot flags: the next start converts each into a bitcoind argument and clears it. `fullySynced` gates the Sync Complete notification, and `snapshotInUse` records that a UTXO snapshot is loaded. `reattachPeerOnions` keeps the legacy peer-address migration pending until a compatible Tor and an enabled peer binding are available. `i2pAddress` is the I2P address bitcoind reported at the last I2P check, or null when it served none; init passes it to I2Pd. `standaloneI2pConfigured` records whether this data directory has adopted the separate I2Pd service, so a later init does not offer the conversion again just because I2Pd was removed.
 
 The store is shared across bitcoind flavors. Its loose schema preserves keys even on flavors that do not use them.
 
@@ -138,7 +139,7 @@ The StartOS Tor service manages inbound onion addresses for the **Peer** interfa
 
 **Onion peers have a listener of their own.** An init step asks Tor, through `tor-startos`'s `setupOnionTarget`, to forward the Peer interface's onion addresses to container port 58335 instead of 58333, and repeats the request whenever Tor is installed or updated. The package clears the target on uninstall and on a rollback, and Tor uses it only while it is bound, so a version or flavor without the relay gets the old forward back. The `onion-relay` daemon, `socat` in the bitcoind image run under `tini -g` so its per-connection children stop with it, passes each connection on to bitcoind's `127.0.0.1:58336=onion` listener. Core therefore knows those peers arrived over Tor: it advertises only its onion address to them, never the public IPv4 in `externalip`, and gives them the eviction protection it reserves for onion peers. Because they reach bitcoind from loopback, a misbehaving one is disconnected without its address being discouraged, which would otherwise refuse every onion peer at once. The 58335 binding exports no interface, so it stays on loopback and the LXC bridge. A Tor older than `0.4.9.17:4` has no Set Onion Target and forwards to 58333, where onion peers are indistinguishable from clearnet ones; the dependency version range asks for the newer one.
 
-**I2Pd is a running dependency while I2P is on** and `onlynet` is empty or includes `i2p`. Bitcoin uses I2Pd's resolved SAM binding for peering and gives `btc-rpc-proxy` the resolved SOCKS binding for fetching pruned blocks from I2P peers. Without a SAM binding, Bitcoin points SAM at its own loopback and preserves `onlynet` so an I2P-only node does not fall back to clearnet. Bitcoin reconfigures when a binding appears, disappears, or changes port. With I2P on but excluded by `onlynet`, the start passes an empty `-i2psam`.
+**I2Pd is a running dependency while I2P is on** and `onlynet` is empty or includes `i2p`. Bitcoin uses I2Pd's resolved SAM binding for peering and gives `btc-rpc-proxy` the resolved SOCKS binding for fetching pruned blocks from I2P peers. Without a SAM binding, Bitcoin points SAM at its own loopback and preserves `onlynet` so an I2P-only node does not fall back to clearnet. Bitcoin reconfigures when a binding appears, disappears, or changes port. With I2P on but excluded by `onlynet`, SAM stays on that loopback address and inbound I2P is off. The same holds with I2P off if `bitcoin.conf` has a network section or an `includeconf`, because Core exits when one of those selects `i2p` and it has no SAM address. On the loopback address inbound I2P is always off; connected to I2Pd, Core applies `i2pacceptincoming` from wherever it is set.
 
 **bitcoind accepts I2P peers itself, over SAM, not through an I2Pd tunnel.** Core therefore sees each peer's own I2P address, which a tunnel would replace with one shared bridge address. The key is `i2p_private_key` in the `main` volume, so the address belongs to this package and survives I2Pd being reinstalled. An init step tells I2Pd, through `i2pd-startos`'s `setupOwnI2pAddress`, that this package manages I2P on the Peer interface: I2Pd lists the address there with no delete button and refuses to add a tunnel.
 
@@ -169,7 +170,7 @@ There is no setup wizard, no credential to enter, and no task raised at install 
 4. **`externalip` is derived, not asked for.** It follows whatever addresses are published on the peer interface, so adding a Tor address there is what makes the node advertise it and what turns Tor into a running dependency.
 5. **Every start** runs `nocow` and `clean-chainstate-old` before bitcoind.
 6. **When sync completes**, and on a snapshot-bootstrapped node once background validation has too, `synced-true` posts a Sync Complete notification and clears the two cache settings. It fires once per data directory; a reindex resets the flag, so it fires again when that finishes.
-7. **I2P settings carry over from releases and flavors with a bundled router.** On first conversion, I2P stays on if I2Pd is installed or `onlynet` includes `i2p`; otherwise it is switched off and an optional [task](#tasks) offers to turn it back on.
+7. **I2P settings carry over from releases and flavors with a bundled router.** A node whose `onlynet` excludes I2P is left alone. Otherwise, on first conversion, I2P stays on if I2Pd is installed or if a setting may rely on it: `i2p` in `onlynet`, a `connect`, `addnode` or `seednode` peer at an I2P address, or any network section or `includeconf`, whose contents the package does not interpret. Otherwise it is switched off and an optional [task](#tasks) offers to turn it back on.
 
 ## Actions
 
@@ -269,7 +270,7 @@ Nine checks at most, and three of them can never report a failure: they describe
 
 **`peers` reports the connection count** — outbound and inbound — and fails only when bitcoind has no outbound peer once the five-minute grace period is over. That is a node that cannot follow the chain on its own: usually every network it may use is unreachable, such as `onlynet` set to onion with Tor stopped. A node with outbound peers and no inbound ones is healthy, the same as for `tor` and `clearnet`. It reports `disabled` while peer-to-peer networking is switched off with `setnetworkactive false`.
 
-**`i2p` succeeds once bitcoind lists its own I2P address**, which it does only while its session with I2Pd is up. With inbound I2P off there is no address to look for, so it waits for an outbound I2P peer instead. After an I2Pd restart bitcoind reconnects on its own. It reports `disabled` when I2P is off, excluded by `onlynet`, or I2Pd is not installed or not running. The state of the router itself is I2Pd's own health check.
+**`i2p` succeeds once bitcoind lists its own I2P address**, which it does only while its session with I2Pd is up. With inbound I2P off there is no address, so an outbound I2P peer counts instead. After an I2Pd restart bitcoind reconnects on its own. It reports `disabled` when I2P is off, excluded by `onlynet`, I2Pd is not installed or not running, or peer-to-peer networking is switched off. The state of the router itself is I2Pd's own health check.
 
 **`tor` and `clearnet` cannot fail.** Each reports `disabled` when its transport is off or excluded by `onlynet`, and otherwise success, with the message distinguishing inbound-and-outbound (an address of that kind is published on the peer interface) from outbound-only. A node with no published address is healthy; it simply cannot receive connections.
 
@@ -279,6 +280,7 @@ Nine checks at most, and three of them can never report a failure: they describe
 
 - **Excluded from `main`:** `blocks/`, `chainstate/`, `chainstate.old/`, `chainstate_snapshot/`, `indexes/`, `tmp/snap/` (Download UTXO Snapshot's scratch directory), and `.cookie` (regenerated every start). That is the entire chain, so a backup is megabytes rather than hundreds of gigabytes. Wallet journals are kept, so a wallet caught mid-write restores consistently.
 - **Included:** `bitcoin.conf`, `store.json`, `wallets/`, `peers.dat`, and `i2p_private_key`, which holds the node's I2P address.
+- **`i2pd` copies nothing**, but its directory stays in the backup with whatever an older release put there: an older package image cannot restore without it.
 
 **A restore does not restore a synced node.** It restores the configuration, the wallets, and the package's own state; the node then performs a full Initial Block Download, rebuilding whichever indexes are enabled as it goes. Download UTXO Snapshot is the supported way to shorten that wait. Until the sync finishes, a restored wallet's balance is only as complete as the chain the node has actually verified.
 
@@ -310,6 +312,7 @@ subcontainers:
   - proxy-sub # btc-rpc-proxy; only while the node is pruned
 volumes:
   main: /root/.bitcoin
+  i2pd: null # unused; the bundled router's data, kept for rollback
   public: null # not mounted by bitcoind; dependents mount it read-only (rpcVolumeId)
 file_models:
   - /root/.bitcoin/bitcoin.conf
