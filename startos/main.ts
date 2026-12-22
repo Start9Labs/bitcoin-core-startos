@@ -1,6 +1,11 @@
 import { healthFns, TOML, utils } from '@start9labs/start-sdk'
 import { access, readFile, rename, rm, writeFile } from 'fs/promises'
-import { request } from 'node:https'
+import {
+  samHostId,
+  samPort,
+  socksHostId as i2pSocksHostId,
+  socksPort as i2pSocksPort,
+} from 'i2pd-startos/startos/utils'
 import { socksHostId, socksPort } from 'tor-startos/startos/utils'
 import { reindexBlockchain as reindexBlockchainAction } from './actions/reindexBlockchain'
 import {
@@ -9,11 +14,9 @@ import {
   reindexChainstateTaskId,
 } from './actions/reindexChainstate'
 import { type FatalErrorKind, watchFatalErrors } from './fatalErrors'
-import { bitcoinConfFile } from './fileModels/bitcoin.conf'
-import { i2pdConfFile, type I2pControlConfig } from './fileModels/i2pd.conf'
+import { bitcoinConfFile, usesI2p } from './fileModels/bitcoin.conf'
 import { storeJson } from './fileModels/store.json'
 import { i18n } from './i18n'
-import { CHURN_FAMILY_COUNT, i2pdLogFilter } from './i2pdLogFilter'
 import { sdk } from './sdk'
 import {
   bitcoinCliArgs,
@@ -22,6 +25,7 @@ import {
   GetBlockchainInfo,
   GetChainstates,
   GetNetworkInfo,
+  i2PSamAddress,
   peerPortOnion,
   peerPortOnionLoopback,
   rootDir,
@@ -37,84 +41,6 @@ import { cleanOldChainstates } from './walletLayout'
 type I2pControlReply<Result> = {
   result?: Result
   error?: { code: number }
-}
-
-const i2pControlRpc = <Result>(
-  { address, port }: Pick<I2pControlConfig, 'address' | 'port'>,
-  signal: AbortSignal,
-  method: string,
-  params: Record<string, unknown>,
-) =>
-  new Promise<I2pControlReply<Result>>((resolve, reject) => {
-    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
-    const req = request(
-      {
-        hostname: address,
-        port,
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(body),
-        },
-        // I2PControl presents a self-signed certificate on loopback.
-        rejectUnauthorized: false,
-        signal,
-      },
-      (res) => {
-        let data = ''
-        res.on('error', reject)
-        res.on('data', (chunk: string) => (data += chunk))
-        res.on('end', () => {
-          try {
-            resolve(JSON.parse(data))
-          } catch {
-            reject(new Error('Invalid JSON'))
-          }
-        })
-      },
-    )
-    req.on('error', reject)
-    req.end(body)
-  })
-
-const invalidTokenCode = -32602
-
-type I2pRouterInfo = {
-  'i2p.router.net.status': number
-  'i2p.router.netdb.knownpeers': number
-  'i2p.router.netdb.activepeers': number
-}
-
-const makeI2pControlRouterInfo = (control: I2pControlConfig) => {
-  // i2pd invalidates tokens on restart or after one hour.
-  let token: string | undefined
-  return async (signal: AbortSignal) => {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      if (!token) {
-        const auth = await i2pControlRpc<{ Token?: string }>(
-          control,
-          signal,
-          'Authenticate',
-          { API: 1, Password: control.password },
-        )
-        token = auth?.result?.Token
-        if (!token) return
-      }
-      const info = await i2pControlRpc<I2pRouterInfo>(
-        control,
-        signal,
-        'RouterInfo',
-        {
-          'i2p.router.net.status': null,
-          'i2p.router.netdb.knownpeers': null,
-          'i2p.router.netdb.activepeers': null,
-          Token: token,
-        },
-      )
-      if (info?.error?.code !== invalidTokenCode) return info?.result
-      token = undefined
-    }
-  }
 }
 
 /**
@@ -174,12 +100,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
     throw new Error('No bitcoin.conf')
   }
 
-  // get i2pd.conf and watch for changes
-  const i2pdConf = await i2pdConfFile.read().const(effects)
-
   const { reindexBlockchain, reindexChainstate } = store
 
-  const torSocksPort = await utils.Watchable.combine(
+  // btc-rpc-proxy requires numeric proxy addresses.
+  const osIp = await sdk.getOsIp(effects)
+  const numericBridgeAddress = (address: string) =>
+    `${osIp}:${new URL(`tcp://${address}`).port}`
+  const torSocks = await utils.Watchable.combine(
     effects,
     [
       sdk.host.getBridgeAddress(effects, {
@@ -189,10 +116,29 @@ export const main = sdk.setupMain(async ({ effects }) => {
         fallbackPort: socksPort,
       }),
     ],
-    ([address]) => new URL(`socks5://${address}`).port,
+    ([address]) => numericBridgeAddress(address),
   ).const()
-  // btc-rpc-proxy rejects hostnames in tor_proxy.
-  const torSocks = `${await sdk.getOsIp(effects)}:${torSocksPort}`
+
+  const i2pActive = usesI2p(bitcoinConf)
+  const [i2pSam, i2pSocks] = i2pActive
+    ? await utils.Watchable.combine(
+        effects,
+        [
+          sdk.host.getBridgeAddress(effects, {
+            packageId: 'i2pd',
+            hostId: samHostId,
+            internalPort: samPort,
+          }),
+          sdk.host.getBridgeAddress(effects, {
+            packageId: 'i2pd',
+            hostId: i2pSocksHostId,
+            internalPort: i2pSocksPort,
+          }),
+        ],
+        (addresses) =>
+          addresses.map((address) => address && numericBridgeAddress(address)),
+      ).const()
+    : [null, null]
 
   // track Tor install/run state dynamically for the health check (no restart)
   let torInstalled = false
@@ -203,8 +149,22 @@ export const main = sdk.setupMain(async ({ effects }) => {
     return { cancel: false }
   })
 
+  // track I2Pd the same way
+  let i2pdInstalled = false
+  let i2pdRunning = false
+  sdk.getStatus(effects, { packageId: 'i2pd' }).onChange((status) => {
+    i2pdInstalled = status !== null
+    i2pdRunning = status?.desired.main === 'running'
+    return { cancel: false }
+  })
+
   // The StartOS Tor service owns the onion address and forwards inbound peers.
   const bitcoinArgs: string[] = [`-onion=${torSocks}`, '-listenonion=0']
+
+  if (bitcoinConf.raw?.i2psam) {
+    // A missing I2Pd binding keeps SAM inside Bitcoin's own container.
+    bitcoinArgs.push(`-i2psam=${i2pActive ? (i2pSam ?? i2PSamAddress) : ''}`)
+  }
 
   // A chainstate-only rebuild queued before pruning was enabled is dropped.
   const rebuildingChainstate =
@@ -316,12 +276,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
    * ======================== Daemons ========================
    *
    * Unconditional daemons are chained synchronously on baseDaemons.
-   * Conditional daemons (i2pd, proxy) use async factories that return
-   * null to skip or params to include. Type assertions (as [...]) are
-   * needed because async factories weaken TypeScript's contextual typing.
+   * The proxy's factory is async for its config write. Type assertions (as [...]) are needed because
+   * async factories weaken TypeScript's contextual typing.
    */
 
-  const i2pEnabled = !!bitcoinConf.raw?.i2psam
   const externalip = bitcoinConf.raw?.externalip
   const onlynetList = [bitcoinConf.onlynet ?? []].flat()
   const onlynetActive = onlynetList.length > 0
@@ -329,23 +287,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
     result: 'disabled' as const,
     message: i18n('Excluded by onlynet'),
   })
-
-  const runI2pd = i2pEnabled && (!onlynetActive || onlynetList.includes('i2p'))
-
-  const i2pdSub = runI2pd
-    ? await sdk.SubContainer.eager(
-        effects,
-        { imageId: 'i2pd' },
-        sdk.Mounts.of().mountVolume({
-          volume: sdk.volumes.i2pd,
-          mountpoint: '/home/i2pd',
-          subpath: null,
-          readonly: false,
-          type: 'directory',
-        }),
-        'i2pd-sub',
-      )
-    : null
 
   // ---- Build daemon chain step by step ----
 
@@ -692,146 +633,79 @@ export const main = sdk.setupMain(async ({ effects }) => {
       },
       requires: ['bitcoind'],
     })
-    // I2P daemon (conditional)
-    .addDaemon('i2pd', async () => {
-      if (!i2pdSub) return null
-      if (!i2pdConf) throw new Error('No i2pd.conf')
-      const control = i2pdConf.i2pcontrol
-      const routerInfo = makeI2pControlRouterInfo(control)
 
-      // Entrypoint runs `ln -s` for certificates, which fails on restarts
-      // when the symlink persists on the volume
-      await i2pdSub.execFail(['rm', '-rf', '/home/i2pd/data/certificates'], {
-        user: 'root',
-      })
-      // i2pd warns on every start if the client-tunnels file is absent; we
-      // ship no client tunnels, so seed an empty one (chown below owns it)
-      await i2pdSub.execFail(['touch', '/home/i2pd/data/tunnels.conf'], {
-        user: 'root',
-      })
-      // Fix volume ownership for the non-root i2pd user
-      await i2pdSub.execFail(['chown', '-R', 'i2pd', '/home/i2pd'], {
-        user: 'root',
-      })
-
-      // One line per start so a support reader can tell the filter is
-      // engaged, and how big the drop list was, without reading source.
-      console.info(
-        `i2pd log filter active: ${CHURN_FAMILY_COUNT} known-weather families`,
-      )
-
-      return {
-        subcontainer: i2pdSub,
-        exec: {
-          command: sdk.useEntrypoint(),
-          // Drop the router's known network-weather lines and prefix what
-          // remains `[i2pd]` (see i2pdLogFilter.ts). Both callbacks or
-          // neither: supplying either one switches the child's stdio to
-          // pipes — all three streams, stdin included — and a pipe nothing
-          // reads blocks i2pd once 64 KiB backs up.
-          onStdout: i2pdLogFilter(process.stdout),
-          onStderr: i2pdLogFilter(process.stderr),
-        },
-        ready: {
-          display: 'I2P',
-          // A router that can never bootstrap used to be indistinguishable
-          // from one still starting: every branch below returned a bare
-          // `starting` with no message, forever. Past the grace period the
-          // states that will not resolve on their own now report `failure`
-          // and say what is wrong.
-          gracePeriod: 5 * 60 * 1000,
-          fn: async (signal) => {
-            if (!control.enabled) {
-              return {
-                result: 'disabled' as const,
-                message: i18n('I2PControl is disabled'),
-              }
+  const withI2p = withBitcoind.addHealthCheck('i2p', {
+    ready: {
+      display: 'I2P',
+      trigger: sdk.trigger.statusTrigger(30_000, {
+        starting: 5_000,
+        failure: 5_000,
+      }),
+      fn: async (signal) => {
+        if (!bitcoinConf.raw?.i2psam) {
+          return {
+            result: 'disabled' as const,
+            message: i18n('I2P is disabled'),
+          }
+        }
+        if (!i2pActive) return excludedByOnlynetResult()
+        if (!i2pdInstalled) {
+          return {
+            result: 'disabled' as const,
+            message: i18n('I2Pd is not installed'),
+          }
+        }
+        if (!i2pdRunning) {
+          return {
+            result: 'disabled' as const,
+            message: i18n('I2Pd is not running'),
+          }
+        }
+        const connecting = {
+          result: 'starting' as const,
+          message: i18n('Connecting to I2Pd'),
+        }
+        if (!i2pSam) return connecting
+        if (bitcoinConf.raw.i2pacceptincoming === false) {
+          const res = await probe<{ network: string; inbound: boolean }[]>(
+            signal,
+            'getpeerinfo',
+          )
+          if ('health' in res) return res.health
+          if (
+            !res.value.some((peer) => peer.network === 'i2p' && !peer.inbound)
+          ) {
+            return {
+              result: 'starting' as const,
+              message: i18n('Waiting for an I2P peer'),
             }
-            try {
-              const info = await routerInfo(signal)
-              const netStatus = info?.['i2p.router.net.status']
-              const knownPeers = info?.['i2p.router.netdb.knownpeers']
-              const activePeers = info?.['i2p.router.netdb.activepeers']
-              if (
-                netStatus == null ||
-                knownPeers == null ||
-                activePeers == null
-              ) {
-                return {
-                  result: 'starting' as const,
-                  message: i18n('Starting the I2P router'),
-                }
-              }
+          }
+          return {
+            result: 'success' as const,
+            message: i18n('Outbound connections only'),
+          }
+        }
+        const res = await probe<GetNetworkInfo>(signal, 'getnetworkinfo')
+        if ('health' in res) return res.health
 
-              // An empty netDb means reseed never landed — the router has
-              // nothing to connect to and will not recover on its own. It
-              // reseeds over HTTPS by hostname, so the usual cause is that
-              // the server cannot resolve names at all.
-              if (knownPeers <= 1) {
-                return {
-                  result: 'failure' as const,
-                  message: i18n(
-                    'No peers found. The router could not reach a reseed server, which usually means this server cannot resolve DNS. Check System > DNS Servers.',
-                  ),
-                }
-              }
-
-              // net.status 0-7 are operational (OK, testing, firewalled, hidden, warnings)
-              // net.status 8+ are errors (I2CP, clock skew, no peers, etc.)
-              if (netStatus >= 8) {
-                return {
-                  result: 'failure' as const,
-                  message: i18n(
-                    'The I2P router reported error status ${status}',
-                    {
-                      status: String(netStatus),
-                    },
-                  ),
-                }
-              }
-
-              // Reseeded, but no tunnels yet — this one does resolve itself.
-              if (activePeers === 0) {
-                return {
-                  result: 'starting' as const,
-                  message: i18n('Building the network database'),
-                }
-              }
-
-              return {
-                result: 'success' as const,
-                message:
-                  bitcoinConf.raw?.i2pacceptincoming !== false
-                    ? i18n('Inbound and outbound connections')
-                    : i18n('Outbound connections only'),
-              }
-            } catch {
-              return {
-                result: 'starting' as const,
-                message: i18n('Starting the I2P router'),
-              }
-            }
-          },
-        },
-        requires: [],
-      }
-    })
-
-  const withI2p = runI2pd
-    ? withBitcoind
-    : withBitcoind.addHealthCheck('i2p', {
-        ready: {
-          display: 'I2P',
-          fn: () =>
-            i2pEnabled
-              ? excludedByOnlynetResult()
-              : {
-                  result: 'disabled' as const,
-                  message: i18n('I2P is disabled'),
-                },
-        },
-        requires: [],
-      })
+        // bitcoind lists its I2P address only while its session with I2Pd is up.
+        const address = res.value.localaddresses.find((a) =>
+          a.address.endsWith('.b32.i2p'),
+        )?.address
+        if (!address) return connecting
+        if (store.i2pAddress !== address) {
+          signal.throwIfAborted()
+          await storeJson.merge(effects, { i2pAddress: address })
+          store.i2pAddress = address
+        }
+        return {
+          result: 'success' as const,
+          message: i18n('Inbound and outbound connections'),
+        }
+      },
+    },
+    requires: ['bitcoind'],
+  })
 
   const withTor = withI2p.addHealthCheck('tor', {
     ready: {
@@ -911,9 +785,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         block_cache_size_mib: 64,
         // Peers reachable only over I2P need i2pd's SOCKS proxy; the fetcher
         // reaches clearnet and .onion peers on its own.
-        ...(runI2pd && i2pdConf?.socksproxy.enabled
-          ? { i2p_proxy: `127.0.0.1:${i2pdConf.socksproxy.port}` }
-          : {}),
+        ...(i2pSocks ? { i2p_proxy: i2pSocks } : {}),
         passthrough_rpcauth: `${rootDir}/bitcoin.conf`,
         passthrough_rpccookie: rpcCookiePath,
       }),
