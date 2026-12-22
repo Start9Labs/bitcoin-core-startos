@@ -1,5 +1,26 @@
-import { VersionInfo } from '@start9labs/start-sdk'
+import { FileHelper, VersionInfo } from '@start9labs/start-sdk'
 import { rm } from 'fs/promises'
+import { sdk } from '../sdk'
+
+const bundledRouterConf = FileHelper.string({
+  base: sdk.volumes.i2pd,
+  subpath: '/data/i2pd.conf',
+})
+
+/** Moves the two old shipped defaults: the L bandwidth class, and relaying transit. */
+export const moveRouterDefaults = (text: string) => {
+  const sections = text.search(/^[ \t]*\[/m)
+  const end = sections < 0 ? text.length : sections
+  return (
+    text
+      .slice(0, end)
+      .replace(/^([ \t]*bandwidth[ \t]*=[ \t]*)L(?=[ \t]*(?:#|\r?$))/m, '$1O')
+      .replace(
+        /^([ \t]*notransit[ \t]*=[ \t]*)(?:0|false|no|off)(?=[ \t]*(?:#|\r?$))/im,
+        '$1true',
+      ) + text.slice(end)
+  )
+}
 
 export const v_30_3_12 = VersionInfo.of({
   version: '30.3:12',
@@ -46,7 +67,12 @@ export const v_30_3_12 = VersionInfo.of({
 - Autres correctifs et améliorations internes.`,
   },
   migrations: {
-    up: async () => {},
+    // A rollback mounts this file again without replaying this migration.
+    up: async ({ effects }) => {
+      await bundledRouterConf
+        .update(effects, (text) => text && moveRouterDefaults(text))
+        .catch((e) => console.error('i2pd router defaults not moved:', e))
+    },
     down: async ({ effects }) => {
       // v30 introduced indexes/coinstatsindex/ at a new path; ≤29 doesn't read it.
       // Core preserved indexes/coinstats/ on upgrade for exactly this rollback.
