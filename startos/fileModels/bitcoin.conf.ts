@@ -485,14 +485,14 @@ export const fullConfigSpec = sdk.InputSpec.of({
   onlynet: Value.multiselect({
     name: i18n('Onlynet'),
     description: i18n(
-      'Make automatic outbound connections only to the selected networks; with none selected, Bitcoin uses them all. Inbound and manual connections are not affected.\n- ipv4, ipv6: clearnet peers\n- onion (Tor): needs the Tor service\n- i2p: needs the I2P SAM Proxy',
+      'Make automatic outbound connections only to the selected networks; with none selected, Bitcoin uses them all. Inbound and manual connections are not affected.\n- ipv4, ipv6: clearnet peers\n- onion (Tor): needs the Tor service\n- i2p: needs I2P enabled and the I2Pd service',
     ),
     values: Object.fromEntries(
       validNets.map((n) => [n, n === 'onion' ? 'onion (Tor)' : n]),
     ) as Record<ValidNets, string>,
     default: [],
     footnote: i18n(
-      'i2p requires the I2P SAM Proxy: while the proxy is disabled it is dropped from your selection, and it cannot be your only selected network.',
+      'i2p needs I2P enabled: while I2P is disabled it is dropped from your selection, and it cannot be your only selected network.',
     ),
   }),
   v2transport: Value.triState({
@@ -957,3 +957,12 @@ export const bitcoinConfFile = FileHelper.string(
     },
   },
 )
+
+/** Whether bitcoind should reach I2P: switched on, and not excluded by Onlynet. */
+export function usesI2p({
+  raw,
+}: {
+  raw?: { i2psam?: string; onlynet?: readonly (string | undefined)[] }
+}): boolean {
+  return !!raw?.i2psam && (!raw.onlynet?.length || raw.onlynet.includes('i2p'))
+}
