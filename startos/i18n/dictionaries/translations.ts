@@ -38,8 +38,6 @@ export default {
     101: 'Escucha comandos JSON-RPC',
     102: 'Par',
     103: 'Escucha conexiones entrantes de pares en la red Bitcoin',
-    105: 'Consola del daemon I2P',
-    106: 'Interfaz para acceder a la consola del daemon I2P integrado',
 
     // actions/generateRpcUser.ts
     200: 'Nombre de usuario',
@@ -170,16 +168,16 @@ export default {
     // actions/config/peers.ts
     1198: 'Deshabilitado',
     1199: 'Habilitado',
-    1200: 'Proxy SAM I2P',
-    1201: '- Habilitado: Bitcoin también se conecta a pares a través de I2P, mediante el enrutador I2P que ejecuta este servicio.\n- Deshabilitado: sin conexiones I2P, e i2p se quita de Onlynet.',
+    1200: 'I2P',
+    1201: '- Habilitado: Bitcoin también se conecta a pares a través de I2P, mediante el servicio I2Pd.\n- Deshabilitado: sin conexiones I2P, e i2p se quita de Onlynet.',
     1204: 'Aceptar conexiones I2P entrantes',
     1205: 'Permite que otros nodos I2P se conecten al suyo, lo que ayuda a la red. Desactivado, su nodo solo establece conexiones I2P salientes.',
 
     // actions/config/peers.ts - Peer settings
     1236: 'Onlynet',
-    1237: 'Establece conexiones salientes automáticas solo con las redes seleccionadas; si no se selecciona ninguna, Bitcoin las usa todas. Las conexiones entrantes y manuales no se ven afectadas.\n- ipv4, ipv6: pares de clearnet\n- onion (Tor): requiere el servicio Tor\n- i2p: requiere el proxy SAM I2P',
-    1238: 'i2p requiere el proxy SAM de I2P: mientras el proxy esté desactivado se elimina de tu selección, y no puede ser la única red que selecciones.',
-    1240: 'Onlynet está restringido a i2p, así que desactivar el proxy SAM de I2P dejaría al nodo sin ninguna forma de conectarse. Añade otra red a Onlynet primero, o deja el proxy activado.',
+    1237: 'Establece conexiones salientes automáticas solo con las redes seleccionadas; si no se selecciona ninguna, Bitcoin las usa todas. Las conexiones entrantes y manuales no se ven afectadas.\n- ipv4, ipv6: pares de clearnet\n- onion (Tor): requiere el servicio Tor\n- i2p: requiere I2P activado y el servicio I2Pd',
+    1238: 'i2p requiere que I2P esté activado: mientras I2P esté desactivado se elimina de tu selección, y no puede ser la única red que selecciones.',
+    1240: 'Onlynet está restringido a i2p, así que desactivar I2P dejaría al nodo sin ninguna forma de conectarse. Añade otra red a Onlynet primero, o deja I2P activado.',
 
     1243: 'Usar protocolo de transporte P2P V2',
     1244: 'Cifra las conexiones con los pares que lo admiten (BIP324), lo que dificulta observar su tráfico. Los pares que no lo admiten siguen conectándose sin cifrar.',
@@ -200,7 +198,7 @@ export default {
     1259: 'Reducir el ancho de banda al no retransmitir transacciones. Los bloques se seguirán descargando y validando normalmente. Desactiva el mempool, la transmisión de transacciones de la billetera y la estimación de comisiones.',
     1260: 'Configuración de pares no válida',
     1261: 'Bitcoin se niega a arrancar con Transmisión privada activada y Conectar par establecido en Conectar. La transmisión privada abre sus propias conexiones a pares de Tor o I2P elegidos al azar, algo que Conectar impide. Elige Agregar nodo en su lugar, o desactiva la Transmisión privada.',
-    1262: 'Bitcoin se niega a arrancar con la Transmisión privada activada mientras Onlynet excluye tanto Tor como I2P. Añade onion a Onlynet, añade i2p con el proxy SAM de I2P activado, o desactiva la Transmisión privada.',
+    1262: 'Bitcoin se niega a arrancar con la Transmisión privada activada mientras Onlynet excluye tanto Tor como I2P. Añade onion a Onlynet, añade i2p con I2P activado, o desactiva la Transmisión privada.',
 
     // actions/config/mempool.ts
     1500: 'Persistir Mempool',
@@ -311,13 +309,13 @@ export default {
     2001: '1024 MiB en sistemas con ≥ 4 GiB de RAM; 450 MiB en caso contrario',
     2002: 'Transmisión privada',
     2003: 'Difunde las transacciones enviadas mediante el RPC sendrawtransaction a través de una conexión Tor o I2P efímera e independiente para cada una, ocultando la IP del remitente a los pares y desvinculando múltiples transacciones del mismo remitente. Esas transacciones no pasan por tu propio mempool, así que no aparecen en getrawmempool. Solo afecta a sendrawtransaction; los envíos desde la billetera no se ven afectados.',
-    2004: 'Requiere que Tor o I2P sean realmente alcanzables: I2P está activado de forma predeterminada, mientras que Tor requiere que el servicio Tor esté instalado y en ejecución. Mientras ninguno lo esté, las transacciones enviadas por esta vía se reintentan pero nunca llegan a la red.',
+    2004: 'Requiere que Tor o I2P sean realmente alcanzables: cada uno necesita su propio servicio, Tor o I2Pd, instalado y en ejecución. Mientras ninguno lo esté, las transacciones enviadas por esta vía se reintentan pero nunca llegan a la red.',
 
-    1962: 'Iniciando el enrutador I2P',
-    1963: 'Construyendo la base de datos de la red',
-    1964: 'No se encontraron pares. El enrutador no pudo contactar con ningún servidor de resiembra, lo que suele significar que este servidor no puede resolver DNS. Revise Sistema > Servidores DNS.',
-    1965: 'El enrutador I2P informó del error ${code}',
-    1966: 'I2PControl está desactivado',
+    1962: 'Conectando con I2Pd',
+    1963: 'I2Pd no está instalado',
+    1964: 'I2Pd no está en ejecución',
+    1965: 'I2P ahora se ejecuta en el servicio independiente I2Pd, por lo que está desactivado hasta que lo vuelva a activar. Su nodo conserva su dirección I2P. Descarte esta tarea si no necesita I2P.',
+    1966: 'Esperando a un par de I2P',
     2005: '- Agregar nodo: conecta con estos nodos además de con los pares que Bitcoin encuentra por sí mismo.\n- Conectar: desactiva las conexiones salientes automáticas. Al guardar una configuración que ya está en modo Conectar, se conservan las entradas addnode añadidas manualmente en bitcoin.conf.',
     2006: 'Bitcoin olvida los pares que ha conocido y busca otros nuevos al iniciarse de nuevo, por lo que la conexión puede tardar más.',
     2007: 'Bitcoin encontró un bloque dañado en el disco. Esto puede indicar un fallo de hardware, como la memoria.',
@@ -362,8 +360,6 @@ export default {
     101: 'Wartet auf JSON-RPC-Befehle',
     102: 'Peer',
     103: 'Wartet auf eingehende Verbindungen von Peers im Bitcoin-Netzwerk',
-    105: 'I2P-Daemon-Konsole',
-    106: 'Schnittstelle zum Zugriff auf die eingebettete I2P-Daemon-Konsole',
 
     // actions/generateRpcUser.ts
     200: 'Benutzername',
@@ -494,16 +490,16 @@ export default {
     // actions/config/peers.ts
     1198: 'Deaktiviert',
     1199: 'Aktiviert',
-    1200: 'I2P SAM-Proxy',
-    1201: '- Aktiviert: Bitcoin erreicht Peers zusätzlich über I2P, über den I2P-Router, den dieser Dienst betreibt.\n- Deaktiviert: keine I2P-Verbindungen, und i2p wird aus Onlynet entfernt.',
+    1200: 'I2P',
+    1201: '- Aktiviert: Bitcoin erreicht Peers zusätzlich über I2P, über den Dienst I2Pd.\n- Deaktiviert: keine I2P-Verbindungen, und i2p wird aus Onlynet entfernt.',
     1204: 'Eingehende I2P-Verbindungen akzeptieren',
     1205: 'Erlaubt anderen I2P-Knoten, sich mit Ihrem zu verbinden, was dem Netzwerk hilft. Ausgeschaltet baut Ihr Knoten nur ausgehende I2P-Verbindungen auf.',
 
     // actions/config/peers.ts - Peer settings
     1236: 'Onlynet',
-    1237: 'Baut automatische ausgehende Verbindungen nur zu den ausgewählten Netzwerken auf; ist keines ausgewählt, nutzt Bitcoin alle. Eingehende und manuelle Verbindungen sind nicht betroffen.\n- ipv4, ipv6: Clearnet-Peers\n- onion (Tor): erfordert den Tor-Dienst\n- i2p: erfordert den I2P SAM-Proxy',
-    1238: 'i2p setzt den I2P-SAM-Proxy voraus: Solange der Proxy deaktiviert ist, wird es aus Ihrer Auswahl entfernt, und es kann nicht Ihr einziges ausgewähltes Netzwerk sein.',
-    1240: 'Onlynet ist auf i2p beschränkt, sodass das Abschalten des I2P-SAM-Proxys dem Knoten keinerlei Verbindungsweg ließe. Fügen Sie zuerst ein weiteres Netzwerk zu Onlynet hinzu oder lassen Sie den Proxy aktiviert.',
+    1237: 'Baut automatische ausgehende Verbindungen nur zu den ausgewählten Netzwerken auf; ist keines ausgewählt, nutzt Bitcoin alle. Eingehende und manuelle Verbindungen sind nicht betroffen.\n- ipv4, ipv6: Clearnet-Peers\n- onion (Tor): erfordert den Tor-Dienst\n- i2p: erfordert aktiviertes I2P und den Dienst I2Pd',
+    1238: 'i2p setzt voraus, dass I2P aktiviert ist: Solange I2P deaktiviert ist, wird es aus Ihrer Auswahl entfernt, und es kann nicht Ihr einziges ausgewähltes Netzwerk sein.',
+    1240: 'Onlynet ist auf i2p beschränkt, sodass das Abschalten von I2P dem Knoten keinerlei Verbindungsweg ließe. Fügen Sie zuerst ein weiteres Netzwerk zu Onlynet hinzu oder lassen Sie I2P aktiviert.',
 
     1243: 'V2 P2P-Transportprotokoll verwenden',
     1244: 'Verschlüsselt Verbindungen mit Peers, die es unterstützen (BIP324), sodass Ihr Datenverkehr schwerer zu beobachten ist. Peers ohne Unterstützung verbinden sich weiterhin unverschlüsselt.',
@@ -524,7 +520,7 @@ export default {
     1259: 'Bandbreite reduzieren, indem keine Transaktionen weitergeleitet werden. Blöcke werden weiterhin normal heruntergeladen und validiert. Deaktiviert den Mempool, die Wallet-Transaktionsübertragung und die Gebührenschätzung.',
     1260: 'Ungültige Peer-Einstellungen',
     1261: 'Bitcoin verweigert den Start, wenn Privater Broadcast aktiviert und Peer verbinden auf Verbinden gesetzt ist. Privater Broadcast öffnet eigene Verbindungen zu zufällig gewählten Tor- oder I2P-Peers, was Verbinden unterbindet. Wähle stattdessen Knoten hinzufügen oder schalte Privater Broadcast aus.',
-    1262: 'Bitcoin verweigert den Start, wenn Privater Broadcast aktiviert ist, während Onlynet sowohl Tor als auch I2P ausschließt. Füge onion zu Onlynet hinzu, füge i2p bei aktiviertem I2P-SAM-Proxy hinzu oder schalte Privater Broadcast aus.',
+    1262: 'Bitcoin verweigert den Start, wenn Privater Broadcast aktiviert ist, während Onlynet sowohl Tor als auch I2P ausschließt. Füge onion zu Onlynet hinzu, füge i2p bei aktiviertem I2P hinzu oder schalte Privater Broadcast aus.',
 
     // actions/config/mempool.ts
     1500: 'Mempool behalten',
@@ -635,13 +631,13 @@ export default {
     2001: '1024 MiB auf Systemen mit ≥ 4 GiB RAM; andernfalls 450 MiB',
     2002: 'Privater Broadcast',
     2003: 'Überträgt Transaktionen, die über den sendrawtransaction-RPC eingereicht werden, jeweils über eine eigene kurzlebige Tor- oder I2P-Verbindung. Das verbirgt die IP des Absenders vor Peers und macht mehrere Transaktionen desselben Absenders nicht mehr verknüpfbar. Solche Transaktionen umgehen den eigenen Mempool und tauchen daher nicht in getrawmempool auf. Betrifft nur sendrawtransaction; Wallet-Sendungen bleiben unberührt.',
-    2004: 'Setzt voraus, dass Tor oder I2P tatsächlich erreichbar ist: I2P ist standardmäßig aktiviert, Tor erfordert den installierten und laufenden Tor-Dienst. Solange keines von beiden erreichbar ist, werden so eingereichte Transaktionen zwar wiederholt versucht, erreichen das Netzwerk aber nie.',
+    2004: 'Setzt voraus, dass Tor oder I2P tatsächlich erreichbar ist: Beide benötigen ihren eigenen installierten und laufenden Dienst, Tor bzw. I2Pd. Solange keines von beiden erreichbar ist, werden so eingereichte Transaktionen zwar wiederholt versucht, erreichen das Netzwerk aber nie.',
 
-    1962: 'I2P-Router wird gestartet',
-    1963: 'Netzwerkdatenbank wird aufgebaut',
-    1964: 'Keine Peers gefunden. Der Router konnte keinen Reseed-Server erreichen, was in der Regel bedeutet, dass dieser Server keine DNS-Namen auflösen kann. Prüfen Sie System > DNS-Server.',
-    1965: 'Der I2P-Router meldete den Fehler ${code}',
-    1966: 'I2PControl ist deaktiviert',
+    1962: 'Verbindung zu I2Pd wird hergestellt',
+    1963: 'I2Pd ist nicht installiert',
+    1964: 'I2Pd läuft nicht',
+    1965: 'I2P läuft jetzt im separaten Dienst I2Pd und bleibt ausgeschaltet, bis Sie es wieder einschalten. Ihr Knoten behält seine I2P-Adresse. Verwerfen Sie diese Aufgabe, wenn Sie I2P nicht benötigen.',
+    1966: 'Warte auf einen I2P-Peer',
     2005: '- Knoten hinzufügen: verbindet sich zusätzlich zu den Peers, die Bitcoin selbst findet, mit diesen Knoten.\n- Verbinden: deaktiviert automatische ausgehende Verbindungen. Beim Speichern einer bestehenden Konfiguration im Modus Verbinden bleiben manuell eingetragene addnode-Einträge in bitcoin.conf erhalten.',
     2006: 'Bitcoin vergisst die Peers, die es kennengelernt hat, und sucht beim nächsten Start neue, daher kann der Verbindungsaufbau länger dauern.',
     2007: 'Bitcoin hat einen beschädigten Block auf dem Datenträger gefunden. Das kann auf defekte Hardware wie den Arbeitsspeicher hindeuten.',
@@ -686,8 +682,6 @@ export default {
     101: 'Nasłuchuje poleceń JSON-RPC',
     102: 'Peer',
     103: 'Nasłuchuje przychodzących połączeń od peerów w sieci Bitcoin',
-    105: 'Konsola daemona I2P',
-    106: 'Interfejs dostępu do konsoli wbudowanego daemona I2P',
 
     // actions/generateRpcUser.ts
     200: 'Nazwa użytkownika',
@@ -818,16 +812,16 @@ export default {
     // actions/config/peers.ts
     1198: 'Wyłączony',
     1199: 'Włączony',
-    1200: 'Proxy SAM I2P',
-    1201: '- Włączony: Bitcoin łączy się też z peerami przez I2P, za pomocą routera I2P uruchamianego przez tę usługę.\n- Wyłączony: brak połączeń I2P, a i2p zostaje usunięte z Onlynet.',
+    1200: 'I2P',
+    1201: '- Włączony: Bitcoin łączy się też z peerami przez I2P, za pomocą usługi I2Pd.\n- Wyłączony: brak połączeń I2P, a i2p zostaje usunięte z Onlynet.',
     1204: 'Akceptuj przychodzące połączenia I2P',
     1205: 'Pozwala innym węzłom I2P łączyć się z Twoim, co pomaga sieci. Po wyłączeniu Twój węzeł nawiązuje tylko wychodzące połączenia I2P.',
 
     // actions/config/peers.ts - Peer settings
     1236: 'Onlynet',
-    1237: 'Nawiązuje automatyczne połączenia wychodzące tylko z wybranymi sieciami; gdy żadna nie jest wybrana, Bitcoin używa wszystkich. Nie dotyczy to połączeń przychodzących ani ręcznych.\n- ipv4, ipv6: peery w clearnecie\n- onion (Tor): wymaga usługi Tor\n- i2p: wymaga proxy SAM I2P',
-    1238: 'i2p wymaga proxy SAM I2P: dopóki proxy jest wyłączone, jest usuwane z Twojego wyboru i nie może być jedyną wybraną przez Ciebie siecią.',
-    1240: 'Onlynet jest ograniczony do i2p, więc wyłączenie proxy SAM I2P pozbawiłoby węzeł jakiejkolwiek możliwości połączenia. Najpierw dodaj do Onlynet inną sieć albo pozostaw proxy włączone.',
+    1237: 'Nawiązuje automatyczne połączenia wychodzące tylko z wybranymi sieciami; gdy żadna nie jest wybrana, Bitcoin używa wszystkich. Nie dotyczy to połączeń przychodzących ani ręcznych.\n- ipv4, ipv6: peery w clearnecie\n- onion (Tor): wymaga usługi Tor\n- i2p: wymaga włączonego I2P i usługi I2Pd',
+    1238: 'i2p wymaga włączonego I2P: dopóki I2P jest wyłączone, jest usuwane z Twojego wyboru i nie może być jedyną wybraną przez Ciebie siecią.',
+    1240: 'Onlynet jest ograniczony do i2p, więc wyłączenie I2P pozbawiłoby węzeł jakiejkolwiek możliwości połączenia. Najpierw dodaj do Onlynet inną sieć albo pozostaw I2P włączone.',
 
     1243: 'Użyj protokołu transportowego P2P V2',
     1244: 'Szyfruje połączenia z peerami, które to obsługują (BIP324), dzięki czemu Twój ruch trudniej obserwować. Peery bez tej obsługi nadal łączą się bez szyfrowania.',
@@ -848,7 +842,7 @@ export default {
     1259: 'Zmniejsz zużycie pasma, nie przekazując transakcji. Bloki będą nadal pobierane i walidowane normalnie. Wyłącza mempool, transmisję transakcji portfela i szacowanie opłat.',
     1260: 'Nieprawidłowe ustawienia peerów',
     1261: 'Bitcoin odmawia uruchomienia, gdy Prywatne rozgłaszanie jest włączone, a Połącz peera ustawiono na Połącz. Prywatne rozgłaszanie otwiera własne połączenia do losowo wybranych peerów Tor lub I2P, czego Połącz zabrania. Wybierz zamiast tego Dodaj węzeł albo wyłącz Prywatne rozgłaszanie.',
-    1262: 'Bitcoin odmawia uruchomienia, gdy Prywatne rozgłaszanie jest włączone, a Onlynet wyklucza zarówno Tora, jak i I2P. Dodaj onion do Onlynet, dodaj i2p przy włączonym proxy SAM I2P albo wyłącz Prywatne rozgłaszanie.',
+    1262: 'Bitcoin odmawia uruchomienia, gdy Prywatne rozgłaszanie jest włączone, a Onlynet wyklucza zarówno Tora, jak i I2P. Dodaj onion do Onlynet, dodaj i2p przy włączonym I2P albo wyłącz Prywatne rozgłaszanie.',
 
     // actions/config/mempool.ts
     1500: 'Zachowaj Mempool',
@@ -959,13 +953,13 @@ export default {
     2001: '1024 MiB na systemach z ≥ 4 GiB RAM; 450 MiB w przeciwnym razie',
     2002: 'Prywatne rozgłaszanie',
     2003: 'Rozgłasza transakcje przesłane przez RPC sendrawtransaction, każdą osobnym, krótkotrwałym połączeniem Tor lub I2P, ukrywając IP nadawcy przed peerami i uniemożliwiając powiązanie wielu transakcji tego samego nadawcy. Takie transakcje omijają twój własny mempool, więc nie pojawiają się w getrawmempool. Dotyczy wyłącznie sendrawtransaction; wysyłki z portfela nie są zmieniane.',
-    2004: 'Wymaga, aby Tor lub I2P był faktycznie osiągalny: I2P jest włączone domyślnie, natomiast Tor wymaga zainstalowanej i działającej usługi Tor. Dopóki żadne z nich nie jest osiągalne, transakcje przesłane tą drogą są ponawiane, ale nigdy nie trafiają do sieci.',
+    2004: 'Wymaga, aby Tor lub I2P był faktycznie osiągalny: każde z nich potrzebuje własnej zainstalowanej i działającej usługi, Tor lub I2Pd. Dopóki żadne z nich nie jest osiągalne, transakcje przesłane tą drogą są ponawiane, ale nigdy nie trafiają do sieci.',
 
-    1962: 'Uruchamianie routera I2P',
-    1963: 'Budowanie bazy danych sieci',
-    1964: 'Nie znaleziono węzłów. Router nie mógł połączyć się z żadnym serwerem reseed, co zwykle oznacza, że ten serwer nie rozwiązuje nazw DNS. Sprawdź System > Serwery DNS.',
-    1965: 'Router I2P zgłosił błąd ${code}',
-    1966: 'I2PControl jest wyłączony',
+    1962: 'Łączenie z I2Pd',
+    1963: 'I2Pd nie jest zainstalowany',
+    1964: 'I2Pd nie działa',
+    1965: 'I2P działa teraz w osobnej usłudze I2Pd, więc pozostaje wyłączone, dopóki nie włączysz go ponownie. Twój węzeł zachowuje swój adres I2P. Odrzuć to zadanie, jeśli nie potrzebujesz I2P.',
+    1966: 'Oczekiwanie na peera I2P',
     2005: '- Dodaj węzeł: łączy się z tymi węzłami oprócz peerów, które Bitcoin znajduje sam.\n- Połącz: wyłącza automatyczne połączenia wychodzące. Zapisanie istniejącej konfiguracji w trybie Połącz zachowuje wpisy addnode dodane ręcznie w bitcoin.conf.',
     2006: 'Bitcoin zapomina poznane peery i przy następnym uruchomieniu szuka nowych, więc nawiązanie połączeń może potrwać dłużej.',
     2007: 'Bitcoin znalazł uszkodzony blok na dysku. Może to wskazywać na awarię sprzętu, na przykład pamięci.',
@@ -1010,8 +1004,6 @@ export default {
     101: 'Écoute les commandes JSON-RPC',
     102: 'Pair',
     103: 'Écoute les connexions entrantes des pairs sur le réseau Bitcoin',
-    105: 'Console du démon I2P',
-    106: 'Interface pour accéder à la console du démon I2P intégré',
 
     // actions/generateRpcUser.ts
     200: "Nom d'utilisateur",
@@ -1142,16 +1134,16 @@ export default {
     // actions/config/peers.ts
     1198: 'Désactivé',
     1199: 'Activé',
-    1200: 'Proxy SAM I2P',
-    1201: "- Activé : Bitcoin joint aussi des pairs via I2P, grâce au routeur I2P que ce service exécute.\n- Désactivé : aucune connexion I2P, et i2p est retiré d'Onlynet.",
+    1200: 'I2P',
+    1201: '- Activé : Bitcoin joint aussi des pairs via I2P, grâce au service I2Pd.\n- Désactivé : aucune connexion I2P, et i2p est retiré d’Onlynet.',
     1204: 'Accepter les connexions I2P entrantes',
     1205: "Permet à d'autres nœuds I2P de se connecter au vôtre, ce qui aide le réseau. Désactivé, votre nœud n'établit que des connexions I2P sortantes.",
 
     // actions/config/peers.ts - Peer settings
     1236: 'Onlynet',
-    1237: "N'établit de connexions sortantes automatiques qu'avec les réseaux sélectionnés ; si aucun n'est sélectionné, Bitcoin les utilise tous. Les connexions entrantes et manuelles ne sont pas concernées.\n- ipv4, ipv6 : pairs du clearnet\n- onion (Tor) : nécessite le service Tor\n- i2p : nécessite le proxy SAM I2P",
-    1238: 'i2p nécessite le proxy SAM I2P : tant que le proxy est désactivé, il est retiré de votre sélection, et il ne peut pas être votre seul réseau sélectionné.',
-    1240: "Onlynet est restreint à i2p ; désactiver le proxy SAM I2P priverait le nœud de tout moyen de se connecter. Ajoutez d'abord un autre réseau à Onlynet, ou laissez le proxy activé.",
+    1237: "N'établit de connexions sortantes automatiques qu'avec les réseaux sélectionnés ; si aucun n'est sélectionné, Bitcoin les utilise tous. Les connexions entrantes et manuelles ne sont pas concernées.\n- ipv4, ipv6 : pairs du clearnet\n- onion (Tor) : nécessite le service Tor\n- i2p : nécessite I2P activé et le service I2Pd",
+    1238: 'i2p nécessite que I2P soit activé : tant que I2P est désactivé, il est retiré de votre sélection, et il ne peut pas être votre seul réseau sélectionné.',
+    1240: 'Onlynet est restreint à i2p ; désactiver I2P priverait le nœud de tout moyen de se connecter. Ajoutez d’abord un autre réseau à Onlynet, ou laissez I2P activé.',
 
     1243: 'Utiliser le protocole de transport P2P V2',
     1244: 'Chiffre les connexions avec les pairs qui le prennent en charge (BIP324), ce qui rend votre trafic plus difficile à observer. Les pairs qui ne le prennent pas en charge se connectent toujours sans chiffrement.',
@@ -1172,7 +1164,7 @@ export default {
     1259: "Réduire la bande passante en ne relayant pas les transactions. Les blocs seront toujours téléchargés et validés normalement. Désactive le mempool, la diffusion des transactions du portefeuille et l'estimation des frais.",
     1260: 'Paramètres des pairs invalides',
     1261: 'Bitcoin refuse de démarrer lorsque Diffusion privée est activée et que Connecter un pair est réglé sur Connecter. La diffusion privée ouvre ses propres connexions vers des pairs Tor ou I2P choisis au hasard, ce que Connecter interdit. Choisissez plutôt Ajouter un nœud, ou désactivez la Diffusion privée.',
-    1262: "Bitcoin refuse de démarrer lorsque Diffusion privée est activée alors qu'Onlynet exclut à la fois Tor et I2P. Ajoutez onion à Onlynet, ajoutez i2p avec le proxy SAM I2P activé, ou désactivez la Diffusion privée.",
+    1262: "Bitcoin refuse de démarrer lorsque Diffusion privée est activée alors qu'Onlynet exclut à la fois Tor et I2P. Ajoutez onion à Onlynet, ajoutez i2p avec I2P activé, ou désactivez la Diffusion privée.",
 
     // actions/config/mempool.ts
     1500: 'Conserver le Mempool',
@@ -1283,13 +1275,13 @@ export default {
     2001: '1024 Mio sur les systèmes avec ≥ 4 Gio de RAM ; 450 Mio sinon',
     2002: 'Diffusion privée',
     2003: "Diffuse les transactions soumises via le RPC sendrawtransaction chacune sur une connexion Tor ou I2P éphémère distincte, masquant l'IP de l'expéditeur aux pairs et empêchant la corrélation de plusieurs transactions du même expéditeur. Ces transactions contournent votre propre mempool et n'apparaissent donc pas dans getrawmempool. N'affecte que sendrawtransaction ; les envois depuis le portefeuille ne sont pas modifiés.",
-    2004: "Nécessite que Tor ou I2P soit réellement joignable : I2P est activé par défaut, tandis que Tor exige que le service Tor soit installé et en cours d'exécution. Tant qu'aucun des deux ne l'est, les transactions soumises par ce biais sont réessayées mais n'atteignent jamais le réseau.",
+    2004: 'Nécessite que Tor ou I2P soit réellement joignable : chacun a besoin de son propre service, Tor ou I2Pd, installé et en cours d’exécution. Tant qu’aucun des deux ne l’est, les transactions soumises par ce biais sont réessayées mais n’atteignent jamais le réseau.',
 
-    1962: 'Démarrage du routeur I2P',
-    1963: 'Construction de la base de données du réseau',
-    1964: "Aucun pair trouvé. Le routeur n'a pu joindre aucun serveur de réamorçage, ce qui signifie généralement que ce serveur ne peut pas résoudre les noms DNS. Vérifiez Système > Serveurs DNS.",
-    1965: "Le routeur I2P a signalé l'erreur ${code}",
-    1966: 'I2PControl est désactivé',
+    1962: 'Connexion à I2Pd',
+    1963: 'I2Pd n’est pas installé',
+    1964: 'I2Pd n’est pas en cours d’exécution',
+    1965: 'I2P fonctionne désormais dans le service séparé I2Pd ; il est donc désactivé jusqu’à ce que vous le réactiviez. Votre nœud conserve son adresse I2P. Ignorez cette tâche si vous n’avez pas besoin d’I2P.',
+    1966: 'En attente d’un pair I2P',
     2005: "- Ajouter un nœud : se connecte à ces nœuds en plus des pairs que Bitcoin trouve lui-même.\n- Connecter : désactive les connexions sortantes automatiques. L'enregistrement d'une configuration déjà en mode Connecter conserve les entrées addnode ajoutées manuellement dans bitcoin.conf.",
     2006: "Bitcoin oublie les pairs qu'il a appris et en cherche de nouveaux à son prochain démarrage ; la connexion peut donc prendre plus de temps.",
     2007: 'Bitcoin a trouvé un bloc corrompu sur le disque. Cela peut indiquer une panne matérielle, par exemple de la mémoire.',

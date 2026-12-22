@@ -1,4 +1,5 @@
 import { bitcoinConfFile, fullConfigSpec } from '../../fileModels/bitcoin.conf'
+import { rememberStandaloneI2p } from '../../fileModels/store.json'
 import { sdk } from '../../sdk'
 import { i2PSamAddress } from '../../utils'
 
@@ -32,11 +33,11 @@ export const peerConfig = sdk.Action.withInput(
     })
     .add({
       i2psam: Value.union({
-        name: i18n('I2P SAM Proxy'),
+        name: i18n('I2P'),
         description: i18n(
-          '- Enabled: Bitcoin also reaches peers over I2P, through the I2P router this service runs.\n- Disabled: no I2P connections, and i2p is dropped from Onlynet.',
+          '- Enabled: Bitcoin also reaches peers over I2P, through the I2Pd service.\n- Disabled: no I2P connections, and i2p is dropped from Onlynet.',
         ),
-        default: 'enabled',
+        default: 'disabled',
         variants: Variants.of({
           disabled: {
             name: i18n('Disabled'),
@@ -95,7 +96,7 @@ export const peerConfig = sdk.Action.withInput(
         version: '1',
         title: i18n('Invalid Peer Settings'),
         message: i18n(
-          'Onlynet is restricted to i2p, so disabling the I2P SAM Proxy would leave the node with no way to connect at all. Add another network to Onlynet first, or leave the proxy enabled.',
+          'Onlynet is restricted to i2p, so disabling I2P would leave the node with no way to connect at all. Add another network to Onlynet first, or leave I2P enabled.',
         ),
         result: null,
       }
@@ -103,8 +104,8 @@ export const peerConfig = sdk.Action.withInput(
 
     const { privatebroadcast, connectpeer } = confInput
 
-    // Onlynet as the file model will write it: i2p is dropped when the SAM
-    // proxy is off, and losing it is what can leave private broadcast with no
+    // Onlynet as the file model will write it: i2p is dropped when I2P
+    // is off, and losing it is what can leave private broadcast with no
     // transport at all.
     const onlynet =
       i2psam.selection === 'enabled'
@@ -121,7 +122,7 @@ export const peerConfig = sdk.Action.withInput(
             !onlynet.includes('onion') &&
             !onlynet.includes('i2p')
           ? i18n(
-              'Bitcoin refuses to start with Private Broadcast enabled while Onlynet excludes both Tor and I2P. Add onion to Onlynet, add i2p with the I2P SAM Proxy enabled, or turn off Private Broadcast.',
+              'Bitcoin refuses to start with Private Broadcast enabled while Onlynet excludes both Tor and I2P. Add onion to Onlynet, add i2p with I2P enabled, or turn off Private Broadcast.',
             )
           : null
 
@@ -134,6 +135,7 @@ export const peerConfig = sdk.Action.withInput(
       }
     }
 
+    if (i2psam.selection === 'enabled') await rememberStandaloneI2p(effects)
     await bitcoinConfFile.merge(effects, {
       raw: {
         i2psam: i2psam.selection === 'enabled' ? i2PSamAddress : undefined,

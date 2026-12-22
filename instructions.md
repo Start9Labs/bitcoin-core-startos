@@ -18,7 +18,7 @@ Bitcoin Core begins its Initial Block Download (IBD) — fetching and verifying 
 - **A full Bitcoin node** — downloads, verifies, and relays the entire blockchain, then stays in sync.
 - **A JSON-RPC interface on port 8332** that other StartOS services (Lightning nodes, Electrum servers, mempool explorers) and external apps connect to.
 - **ZeroMQ block and transaction notifications** for other services on your server that subscribe to them. ZeroMQ is not exposed to your local network.
-- **Privacy networking out of the box** — connections to onion peers go over Tor, and a bundled I2P daemon accepts inbound I2P connections, with no setup required.
+- **Privacy networking** — connect to peers over Tor and I2P through the **Tor** and **I2Pd** services.
 - **Disk-aware sizing** — on disks under roughly 900 GB the node prunes automatically (and leaves `txindex` off) to fit; on larger disks it runs as a full archival node. Either way it still behaves like a full node to anything using its RPC — see **Pruned nodes** below. Initial sync also runs with a temporarily larger database cache that reverts to the upstream default once it completes.
 - **Configuration through StartOS actions** instead of hand-editing `bitcoin.conf`.
 - **Shared `bitcoind` package id with Bitcoin Knots** — you can switch flavors without re-syncing the chain.
@@ -33,7 +33,7 @@ There is no setup wizard and nothing required to start using Bitcoin Core — it
 
 ## Using Bitcoin Core
 
-Bitcoin Core surfaces its interfaces — RPC, peer, and the I2P console when you've enabled it — on the **Dashboard** tab; everything else is driven by actions in the service's sidebar.
+Bitcoin Core surfaces its interfaces — RPC and peer — on the **Dashboard** tab; everything else is driven by actions in the service's sidebar.
 
 ### RPC access
 
@@ -50,15 +50,17 @@ So that a pruned node is still useful to wallets and services that occasionally 
 Four actions write to `bitcoin.conf` for you. Only values that differ from upstream defaults are stored, and each field shows its upstream default.
 
 - **Mempool Settings** — mempool size and expiry, persistence, bare-multisig and `OP_RETURN` relay policy, the minimum relay fee rate, sigop weighting, blocks-only mode.
-- **Peer Settings** — which networks to use (`onlynet`: IPv4/IPv6/Tor/I2P), BIP324 v2 transport, private broadcast, the embedded I2P SAM proxy, and manual `addnode`/`connect` peers. **Connect** turns off automatic outbound connections even if its list is empty. Saving an existing Connect configuration keeps any `addnode` entries written by hand in `bitcoin.conf`. With an empty Connect list and no manual peers, the Peers check does not count zero outbound connections as a failure.
+- **Peer Settings** — which networks to use (`onlynet`: IPv4/IPv6/Tor/I2P), BIP324 v2 transport, private broadcast, I2P, and manual `addnode`/`connect` peers. **Connect** turns off automatic outbound connections even if its list is empty. Saving an existing Connect configuration keeps any `addnode` entries written by hand in `bitcoin.conf`. With an empty Connect list and no manual peers, the Peers check does not count zero outbound connections as a failure.
 - **RPC Settings** — RPC server timeout, thread count, and work-queue depth.
 - **Other Settings** — ZeroMQ, `txindex`, coinstats index, BIP158/BIP157 block filters, bloom filters, wallet options, pruning, database cache tuning, the block weight reserved for a mining service's coinbase, compact-block reconstruction memory, NAT-PMP/PCP port mapping, and a daily upload limit. If `bitcoin.conf` specifies an upload limit with a unit suffix, the field appears blank. Entering a number in MiB replaces it.
 
 Turning on `txindex`, the coinstats index, or block filters after the chain is already synced starts a rebuild from the first block. The **Index Sync** health check on the Dashboard tracks it, and anything relying on that index — transaction lookups, filter-based wallet scans — stays incomplete until it finishes, even though the node itself reports fully synced.
 
-Some options are fixed by the package and not exposed: RPC cookie authentication, the peer listen ports, `assumevalid`, and the Tor proxy. Advanced i2pd-daemon tuning isn't in the UI either — edit `i2pd.conf` on the `i2pd` volume if you need it.
+Some options are fixed by the package and not exposed: RPC cookie authentication, the peer listen ports, `assumevalid`, and the Tor proxy.
 
 To accept incoming Bitcoin connections over Tor, add a Tor address to the **Peer** interface. The StartOS Tor service manages that address.
+
+To connect to peers over I2P, turn on **I2P** in **Peer Settings** and install the **I2Pd** service. Your node creates its own I2P address and keeps it across updates and backups. Once it is connected, the address appears in the **I2Pd** section of the **Peer** interface; you do not need to add a tunnel there. A newly installed I2Pd needs some time to join the I2P network before your node reaches I2P peers.
 
 ### Outbound traffic
 
@@ -83,6 +85,3 @@ When Bitcoin detects corrupt block data or a chainstate that needs rebuilding, S
 - **Blockchain data is not backed up.** Backups cover `bitcoin.conf`, `store.json`, wallets, and `peers.dat` — block and chainstate data re-sync after a restore. If a backup stops because a wallet is under an excluded folder, move the wallet to a backed-up folder on the Bitcoin volume before retrying.
 - **Shutdown can take up to 5 minutes** while the database flushes; let it finish rather than force-stopping.
 - **IPC is experimental** — toggling it restarts Bitcoin Core, and it's intended for advanced integrations.
-- **Some i2pd tuning isn't in the UI** (log level, bandwidth class, transit limits, web console) — edit `i2pd.conf` directly if you need to change those.
-- **The service log filters the I2P router's routine chatter.** Lines the router still prints carry an `[i2pd]` prefix; Bitcoin's own lines are unprefixed. Real router problems still appear — only known-routine network noise is dropped.
-- **The bundled I2P router carries only your node's traffic.** It relays nothing for other I2P users, so enabling I2P costs you your own Bitcoin traffic and nothing more. An update also raised its bandwidth class from L to O, which makes inbound I2P reliable without adding any relayed traffic. Both are defaults: set `notransit` or the bandwidth class in `i2pd.conf` on the `i2pd` volume and your values stick — including turning relaying on, if you want to support the I2P network.

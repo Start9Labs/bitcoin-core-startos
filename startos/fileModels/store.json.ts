@@ -8,6 +8,8 @@ export const shape = z.looseObject({
   snapshotInUse: z.boolean().catch(false),
   enableIpc: z.boolean().catch(false),
   reattachPeerOnions: z.boolean().catch(false),
+  i2pAddress: z.string().nullable().catch(null),
+  standaloneI2pConfigured: z.boolean().catch(false),
 })
 
 export const storeJson = FileHelper.json(
@@ -17,6 +19,10 @@ export const storeJson = FileHelper.json(
   },
   shape,
 )
+
+/** Records standalone I2P adoption without changing the shared config format. */
+export const rememberStandaloneI2p = (effects: T.Effects) =>
+  storeJson.merge(effects, { standaloneI2pConfigured: true })
 
 /** A queued full reindex supersedes a queued chainstate rebuild. */
 export const queueReindex = (
