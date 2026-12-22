@@ -1,6 +1,10 @@
 import { setupOwnI2pAddress } from 'i2pd-startos/startos/ownAddress'
 import { peerConfig } from '../actions/config/peers'
-import { bitcoinConfFile, usesI2p } from '../fileModels/bitcoin.conf'
+import {
+  bitcoinConfFile,
+  reliesOnI2p,
+  usesI2p,
+} from '../fileModels/bitcoin.conf'
 import { rememberStandaloneI2p, storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
@@ -12,11 +16,11 @@ export const leaveBundledI2p = sdk.setupOnInit(async (effects) => {
   await sdk.MultiHost.of(effects, 'i2p-console').retire()
 
   const conf = await bitcoinConfFile.read().once()
-  if (!conf?.raw?.i2psam) return
+  if (!conf?.raw || !usesI2p(conf)) return
   if (await storeJson.read((s) => s.standaloneI2pConfigured).once()) return
 
   if (
-    conf.raw.onlynet?.includes('i2p') ||
+    reliesOnI2p(conf.raw) ||
     (await sdk.getInstalledPackages(effects)).includes('i2pd')
   ) {
     await rememberStandaloneI2p(effects)
@@ -46,11 +50,9 @@ export const ownI2pAddress = setupOwnI2pAddress(sdk, {
   internalPort: peerPortInternal,
   hostname: {
     const: async (effects) => {
-      const accepts = await bitcoinConfFile
-        .read((c) => usesI2p(c) && c.raw?.i2pacceptincoming !== false)
-        .const(effects)
+      const active = await bitcoinConfFile.read(usesI2p).const(effects)
       const address = await storeJson.read((s) => s.i2pAddress).const(effects)
-      return (accepts && address) || null
+      return (active && address) || null
     },
   },
 })

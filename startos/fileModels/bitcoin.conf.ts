@@ -153,7 +153,9 @@ export const shape = z.looseObject({
   // Deliberately not onlyNetOption: there is no safe default for this field,
   // so a value the enum does not know is kept rather than caught away. The
   // catch would delete the whole restriction and put the node on clearnet.
-  onlynet: iniStringArray,
+  onlynet: iniStringArray.transform((nets) =>
+    nets?.map((net) => onlyNetOption.safeParse(net.toLowerCase()).data ?? net),
+  ),
   externalip: iniStringArray,
   whitelist: iniStringArray,
   connect: iniStringArray,
@@ -1012,4 +1014,27 @@ export function usesI2p({
   raw?: { i2psam?: string; onlynet?: readonly (string | undefined)[] }
 }): boolean {
   return !!raw?.i2psam && (!raw.onlynet?.length || raw.onlynet.includes('i2p'))
+}
+
+/** Whether the file holds network sections or includes, which Core reads and this package does not. */
+export function hasUnmanagedSettings(raw: object): boolean {
+  return Object.entries(raw).some(
+    ([key, value]) =>
+      value != null &&
+      (key === 'includeconf' ||
+        key.includes('.') ||
+        (typeof value === 'object' && !Array.isArray(value))),
+  )
+}
+
+/** Whether turning I2P off could break what the owner set up. */
+export function reliesOnI2p(raw: Record<string, unknown>): boolean {
+  return (
+    [raw.onlynet].flat().includes('i2p') ||
+    !!raw.privatebroadcast ||
+    [raw.connect, raw.addnode, raw.seednode]
+      .flat()
+      .some((peer) => /\.i2p(:\d+)?$/i.test(String(peer))) ||
+    hasUnmanagedSettings(raw)
+  )
 }
