@@ -59,7 +59,7 @@ Some options are fixed by the package and not exposed: RPC cookie authentication
 
 To accept incoming Bitcoin connections over Tor, add a Tor address to the **Peer** interface. The StartOS Tor service manages that address.
 
-To connect to peers over I2P, turn on **I2P** in **Peer Settings** and install the **I2Pd** service. Your node creates its own I2P address and keeps it across updates and backups. Once it is connected, the address appears in the **I2Pd** section of the **Peer** interface; you do not need to add a tunnel there.
+To connect to peers over I2P, turn on **I2P** in **Peer Settings** and install the **I2Pd** service. Your node creates its own I2P address and keeps it across updates and backups. Once it is connected, the address appears in the **I2Pd** section of the **Peer** interface; you do not need to add a tunnel there. A newly installed I2Pd needs some time to join the I2P network before your node reaches I2P peers.
 
 ### Outbound traffic
 
