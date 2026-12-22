@@ -432,6 +432,11 @@ test('moves only the old bundled-router defaults', () => {
     moveRouterDefaults('bandwidth=L\nnotransit = 0 # x\n[a]\nbandwidth=L\n'),
     'bandwidth=O\nnotransit = true # x\n[a]\nbandwidth=L\n',
   )
+  // The bundled router's config reader takes the last of a repeated setting.
+  assert.equal(
+    moveRouterDefaults('notransit=true\nnotransit=false\nnotransit=0\n'),
+    'notransit=true\nnotransit=true\nnotransit=true\n',
+  )
   const custom = 'bandwidth=P\nnotransit=true\n'
   assert.equal(moveRouterDefaults(custom), custom)
 })

@@ -13,9 +13,9 @@ export const moveRouterDefaults = (text: string) => {
   return (
     text
       .slice(0, end)
-      .replace(/^([ \t]*bandwidth[ \t]*=[ \t]*)L(?=[ \t]*(?:#|\r?$))/m, '$1O')
+      .replace(/^([ \t]*bandwidth[ \t]*=[ \t]*)L(?=[ \t]*(?:#|\r?$))/gm, '$1O')
       .replace(
-        /^([ \t]*notransit[ \t]*=[ \t]*)(?:0|false|no|off)(?=[ \t]*(?:#|\r?$))/im,
+        /^([ \t]*notransit[ \t]*=[ \t]*)(?:0|false|no|off)(?=[ \t]*(?:#|\r?$))/gim,
         '$1true',
       ) + text.slice(end)
   )
