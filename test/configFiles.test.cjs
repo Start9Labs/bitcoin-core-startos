@@ -7,8 +7,12 @@ const { test } = require('node:test')
 const {
   bitcoinConfFile,
   fullConfigSpec,
+  reliesOnI2p,
+  usesI2p,
 } = require('../startos/fileModels/bitcoin.conf.ts')
-const { i2pdConfFile } = require('../startos/fileModels/i2pd.conf.ts')
+const {
+  moveRouterDefaults,
+} = require('../startos/versions/v29.4_12.ts')
 
 const peerDirectives = (text) =>
   text.match(/^(?:noconnect|connect|addnode)=.*$/gm) ?? []
@@ -374,45 +378,66 @@ for (const [peers, expected] of [
   })
 }
 
-for (const [name, contents, password] of [
-  [
-    'literal punctuation',
-    '[i2pcontrol]\nport=17650\npassword=literal=;value\n',
-    'literal=;value',
-  ],
-  [
-    'an existing quoted password',
-    '[i2pcontrol]\nport=17650\npassword="literal=value"\n',
-    '"literal=value"',
-  ],
-  [
-    'the effective password before a hash comment',
-    '[i2pcontrol]\nport=17650\npassword="literal=value#comment"\n',
-    '"literal=value',
-  ],
-  [
-    'dotted keys and a boolean-looking password',
-    'i2pcontrol.port=17650\ni2pcontrol.password=false\n',
-    'false',
-  ],
+test('writes the I2P setting that bundled-router releases can read', () => {
+  const conf = bitcoinConfFile.validate(
+    bitcoinConfFile.readData(
+      'i2psam=127.0.0.1:7656\nonlynet=onion\nonlynet=I2P\n',
+    ),
+  )
+  const text = bitcoinConfFile.writeData(conf)
+  assert.match(text, /^i2psam=127\.0\.0\.1:7656$/m)
+  assert.match(text, /^onlynet=onion$/m)
+  assert.match(text, /^onlynet=i2p$/m)
+})
+
+test('an I2P-only node gets I2P back rather than clearnet', () => {
+  const conf = bitcoinConfFile.validate(
+    bitcoinConfFile.readData('onlynet=i2p\n'),
+  )
+  const text = bitcoinConfFile.writeData(conf)
+  assert.match(text, /^onlynet=i2p$/m)
+  assert.match(text, /^i2psam=127\.0\.0\.1:7656$/m)
+})
+
+test('Onlynet decides whether an enabled I2P is used', () => {
+  const uses = (text) =>
+    usesI2p(bitcoinConfFile.validate(bitcoinConfFile.readData(text)))
+  const on = 'i2psam=127.0.0.1:7656\n'
+  assert.equal(uses(''), false)
+  assert.equal(uses(on), true)
+  assert.equal(uses(`${on}onlynet=onion\n`), false)
+  assert.equal(uses(`${on}onlynet=cjdns\n`), false)
+  assert.equal(uses(`${on}onlynet=onion\nonlynet=i2p\n`), true)
+})
+
+for (const [settings, relies] of [
+  ['', false],
+  ['onlynet=onion\n', false],
+  ['onlynet=I2P\n', true],
+  ['addnode=1.2.3.4:8333\n', false],
+  ['addnode=1.2.3.4:8333\naddnode=abc.b32.i2p:0\n', true],
+  ['connect=abc.b32.i2p:0\n', true],
+  ['seednode=abc.b32.i2p\n', true],
+  ['[main]\nonlynet=i2p\n', true],
+  ['main.i2pacceptincoming=0\n', true],
+  ['includeconf=peers.conf\n', true],
 ]) {
-  test(`i2pd.conf preserves ${name} through an init merge`, async (t) => {
-    const dir = await mkdtemp(join(tmpdir(), 'i2pd-conf-'))
-    t.after(() => rm(dir, { recursive: true, force: true }))
-    const path = join(dir, 'i2pd.conf')
-    const conf = i2pdConfFile.withPath(path)
-    await writeFile(path, contents + '[persist]\nnetdbinterval=90\n')
-
-    const before = (await conf.read().once()).i2pcontrol
-    assert.equal(before.password, password)
-    assert.equal(before.port, 17650)
-
-    await conf.merge({}, {})
-
-    const text = await readFile(path, 'utf8')
-    assert.ok(text.includes('[i2pcontrol]\n'))
-    assert.ok(text.split('\n').includes(`password=${password}`))
-    assert.ok(text.includes('[persist]\nnetdbinterval=90\n'))
-    assert.deepEqual((await conf.read().once()).i2pcontrol, before)
+  test(`${JSON.stringify(settings)} ${relies ? 'relies' : 'does not rely'} on I2P`, () => {
+    const { raw } = bitcoinConfFile.validate(bitcoinConfFile.readData(settings))
+    assert.equal(reliesOnI2p(raw), relies)
   })
 }
+
+test('moves only the old bundled-router defaults', () => {
+  assert.equal(
+    moveRouterDefaults('bandwidth=L\nnotransit = 0 # x\n[a]\nbandwidth=L\n'),
+    'bandwidth=O\nnotransit = true # x\n[a]\nbandwidth=L\n',
+  )
+  // The bundled router's config reader takes the last of a repeated setting.
+  assert.equal(
+    moveRouterDefaults('notransit=true\nnotransit=false\nnotransit=0\n'),
+    'notransit=true\nnotransit=true\nnotransit=true\n',
+  )
+  const custom = 'bandwidth=P\nnotransit=true\n'
+  assert.equal(moveRouterDefaults(custom), custom)
+})

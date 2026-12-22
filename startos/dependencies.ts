@@ -1,5 +1,5 @@
-import { bitcoinConfFile } from './fileModels/bitcoin.conf'
-import { torDescription } from './manifest/i18n'
+import { bitcoinConfFile, usesI2p } from './fileModels/bitcoin.conf'
+import { i2pdDescription, torDescription } from './manifest/i18n'
 import { sdk } from './sdk'
 
 const tor = sdk.Dependency.optional('tor', {
@@ -24,4 +24,20 @@ const tor = sdk.Dependency.optional('tor', {
   },
 })
 
-export const dependencies = sdk.Dependencies.of().addDependency(tor)
+const i2pd = sdk.Dependency.optional('i2pd', {
+  description: i2pdDescription,
+  metadata: {
+    title: 'I2Pd',
+    icon: 'https://raw.githubusercontent.com/Start9Labs/i2pd-startos/ee9a1183591ab057b26db3131e01efab6ef9a3bd/icon.svg',
+  },
+  kind: 'running',
+  // 3.0.0:6 is the first I2Pd with Set Own Address.
+  versionRange: '>=3.0.0:6',
+  healthChecks: [],
+  enabled: async ({ effects }) =>
+    !!(await bitcoinConfFile.read(usesI2p).const(effects)),
+})
+
+export const dependencies = sdk.Dependencies.of()
+  .addDependency(tor)
+  .addDependency(i2pd)

@@ -157,7 +157,9 @@ export const shape = z.looseObject({
   // Deliberately not onlyNetOption: there is no safe default for this field,
   // so a value the enum does not know is kept rather than caught away. The
   // catch would delete the whole restriction and put the node on clearnet.
-  onlynet: iniStringArray,
+  onlynet: iniStringArray.transform((nets) =>
+    nets?.map((net) => onlyNetOption.safeParse(net.toLowerCase()).data ?? net),
+  ),
   externalip: iniStringArray,
   whitelist: iniStringArray,
   connect: iniStringArray,
@@ -501,14 +503,14 @@ export const fullConfigSpec = sdk.InputSpec.of({
   onlynet: Value.multiselect({
     name: i18n('Onlynet'),
     description: i18n(
-      'Make automatic outbound connections only to the selected networks; with none selected, Bitcoin uses them all. Inbound and manual connections are not affected.\n- ipv4, ipv6: clearnet peers\n- onion (Tor): needs the Tor service\n- i2p: needs the I2P SAM Proxy',
+      'Make automatic outbound connections only to the selected networks; with none selected, Bitcoin uses them all. Inbound and manual connections are not affected.\n- ipv4, ipv6: clearnet peers\n- onion (Tor): needs the Tor service\n- i2p: needs I2P enabled and the I2Pd service',
     ),
     values: Object.fromEntries(
       validNets.map((n) => [n, n === 'onion' ? 'onion (Tor)' : n]),
     ) as Record<ValidNets, string>,
     default: [],
     footnote: i18n(
-      'i2p requires the I2P SAM Proxy: while the proxy is disabled it is dropped from your selection, and it cannot be your only selected network.',
+      'i2p needs I2P enabled: while I2P is disabled it is dropped from your selection, and it cannot be your only selected network.',
     ),
   }),
   v2transport: Value.triState({
@@ -976,3 +978,34 @@ export const bitcoinConfFile = FileHelper.string(
     },
   },
 )
+
+/** Whether bitcoind should reach I2P: switched on, and not excluded by Onlynet. */
+export function usesI2p({
+  raw,
+}: {
+  raw?: { i2psam?: string; onlynet?: readonly (string | undefined)[] }
+}): boolean {
+  return !!raw?.i2psam && (!raw.onlynet?.length || raw.onlynet.includes('i2p'))
+}
+
+/** Whether the file holds network sections or includes, which Core reads and this package does not. */
+export function hasUnmanagedSettings(raw: object): boolean {
+  return Object.entries(raw).some(
+    ([key, value]) =>
+      value != null &&
+      (key === 'includeconf' ||
+        key.includes('.') ||
+        (typeof value === 'object' && !Array.isArray(value))),
+  )
+}
+
+/** Whether turning I2P off could break what the owner set up. */
+export function reliesOnI2p(raw: Record<string, unknown>): boolean {
+  return (
+    [raw.onlynet].flat().includes('i2p') ||
+    [raw.connect, raw.addnode, raw.seednode]
+      .flat()
+      .some((peer) => /\.i2p(:\d+)?$/i.test(String(peer))) ||
+    hasUnmanagedSettings(raw)
+  )
+}
