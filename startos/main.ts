@@ -678,6 +678,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
           network.value.localaddresses.find((a) =>
             a.address.endsWith('.b32.i2p'),
           )?.address ?? null
+        if (store.i2pAddress !== address) {
+          signal.throwIfAborted()
+          await storeJson.merge(effects, { i2pAddress: address })
+          store.i2pAddress = address
+        }
         if (!address) {
           const peers = await probe<{ network: string; inbound: boolean }[]>(
             signal,
@@ -692,13 +697,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
                 }
               : connecting
           }
-        }
-        if (store.i2pAddress !== address) {
-          signal.throwIfAborted()
-          await storeJson.merge(effects, { i2pAddress: address })
-          store.i2pAddress = address
-        }
-        if (!address) {
           return {
             result: 'success' as const,
             message: i18n('Outbound connections only'),

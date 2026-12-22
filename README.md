@@ -120,7 +120,7 @@ An unrelated save preserves the block filter index’s all-types or named-filter
 
 ### store.json
 
-StartOS-side state, none of it upstream configuration. `reindexBlockchain` and `reindexChainstate` are one-shot flags: the next start converts each into a bitcoind argument and clears it. `fullySynced` gates the Sync Complete notification, and `snapshotInUse` and `enableIpc` record choices the actions made. `reattachPeerOnions` keeps the legacy peer-address migration pending until a compatible Tor and an enabled peer binding are available. `i2pAddress` is the I2P address bitcoind last served, which init reports to I2Pd. `standaloneI2pConfigured` records whether this data directory has adopted the separate I2Pd service, so a later init does not offer the conversion again just because I2Pd was removed.
+StartOS-side state, none of it upstream configuration. `reindexBlockchain` and `reindexChainstate` are one-shot flags: the next start converts each into a bitcoind argument and clears it. `fullySynced` gates the Sync Complete notification, and `snapshotInUse` and `enableIpc` record choices the actions made. `reattachPeerOnions` keeps the legacy peer-address migration pending until a compatible Tor and an enabled peer binding are available. `i2pAddress` is the I2P address bitcoind reported at the last I2P check, or null when it served none; init passes it to I2Pd. `standaloneI2pConfigured` records whether this data directory has adopted the separate I2Pd service, so a later init does not offer the conversion again just because I2Pd was removed.
 
 The store is shared across bitcoind flavors. Its loose schema preserves keys even on flavors that do not use them.
 

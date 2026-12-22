@@ -50,11 +50,9 @@ export const ownI2pAddress = setupOwnI2pAddress(sdk, {
   internalPort: peerPortInternal,
   hostname: {
     const: async (effects) => {
-      const accepts = await bitcoinConfFile
-        .read((c) => usesI2p(c) && c.raw?.i2pacceptincoming !== false)
-        .const(effects)
+      const active = await bitcoinConfFile.read(usesI2p).const(effects)
       const address = await storeJson.read((s) => s.i2pAddress).const(effects)
-      return (accepts && address) || null
+      return (active && address) || null
     },
   },
 })
