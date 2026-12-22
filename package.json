@@ -5,6 +5,7 @@
   },
   "dependencies": {
     "@start9labs/start-sdk": "5.0.1",
+    "i2pd-startos": "github:Start9Labs/i2pd-startos#next",
     "tor-startos": "github:Start9Labs/tor-startos#next"
   },
   "overrides": {

@@ -7,11 +7,9 @@ const { test } = require('node:test')
 const {
   bitcoinConfFile,
   fullConfigSpec,
+  reliesOnI2p,
+  usesI2p,
 } = require('../startos/fileModels/bitcoin.conf.ts')
-const {
-  i2pdConfFile,
-  readI2pControlPassword,
-} = require('../startos/fileModels/i2pd.conf.ts')
 
 for (const setting of ['connect=', 'connect=0', 'noconnect=1', 'noconnect=']) {
   test(`${setting} disables automatic peers across unrelated writes`, async (t) => {
@@ -445,17 +443,55 @@ for (const suffix of ['', 'noconnect=0\n']) {
   })
 }
 
-test('I2PControl sees literal quotes written around a password containing =', () => {
-  const config = i2pdConfFile.validate({
-    i2pcontrol: { password: 'test=value' },
-  })
-  const text = i2pdConfFile.writeData(config)
-  assert.equal(readI2pControlPassword(text), '"test=value"')
+test('writes the I2P setting that bundled-router releases can read', () => {
+  const conf = bitcoinConfFile.validate(
+    bitcoinConfFile.readData(
+      'i2psam=127.0.0.1:7656\nonlynet=onion\nonlynet=I2P\n',
+    ),
+  )
+  const text = bitcoinConfFile.writeData(conf)
+  assert.match(text, /^i2psam=127\.0\.0\.1:7656$/m)
+  assert.match(text, /^onlynet=onion$/m)
+  assert.match(text, /^onlynet=i2p$/m)
 })
 
-test('I2PControl reads a hand-written password up to the comment', () => {
-  const text =
-    '[http]\npassword=not-this\n[i2pcontrol] # health probe\npassword = value=1  # comment\n'
-  assert.equal(readI2pControlPassword(text), 'value=1')
-  assert.equal(readI2pControlPassword('i2pcontrol.password=\n'), '')
+test('an I2P-only node gets I2P back rather than clearnet', () => {
+  const conf = bitcoinConfFile.validate(
+    bitcoinConfFile.readData('onlynet=i2p\n'),
+  )
+  const text = bitcoinConfFile.writeData(conf)
+  assert.match(text, /^onlynet=i2p$/m)
+  assert.match(text, /^i2psam=127\.0\.0\.1:7656$/m)
 })
+
+test('Onlynet decides whether an enabled I2P is used', () => {
+  const uses = (text) =>
+    usesI2p(bitcoinConfFile.validate(bitcoinConfFile.readData(text)))
+  const on = 'i2psam=127.0.0.1:7656\n'
+  assert.equal(uses(''), false)
+  assert.equal(uses(on), true)
+  assert.equal(uses(`${on}onlynet=onion\n`), false)
+  assert.equal(uses(`${on}onlynet=cjdns\n`), false)
+  assert.equal(uses(`${on}onlynet=onion\nonlynet=i2p\n`), true)
+})
+
+for (const [settings, relies] of [
+  ['', false],
+  ['onlynet=onion\n', false],
+  ['onlynet=I2P\n', true],
+  ['privatebroadcast=0\n', false],
+  ['privatebroadcast=1\n', true],
+  ['noprivatebroadcast=0\n', true],
+  ['addnode=1.2.3.4:8333\n', false],
+  ['addnode=1.2.3.4:8333\naddnode=abc.b32.i2p:0\n', true],
+  ['connect=abc.b32.i2p:0\n', true],
+  ['seednode=abc.b32.i2p\n', true],
+  ['[main]\nonlynet=i2p\n', true],
+  ['main.noprivatebroadcast=0\n', true],
+  ['includeconf=peers.conf\n', true],
+]) {
+  test(`${JSON.stringify(settings)} ${relies ? 'relies' : 'does not rely'} on I2P`, () => {
+    const { raw } = bitcoinConfFile.validate(bitcoinConfFile.readData(settings))
+    assert.equal(reliesOnI2p(raw), relies)
+  })
+}
