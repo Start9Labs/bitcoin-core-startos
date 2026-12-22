@@ -160,8 +160,9 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const bitcoinArgs: string[] = [`-onion=${torSocks}`, '-listenonion=0']
 
   if (bitcoinConf.raw?.i2psam) {
-    // A missing I2Pd binding keeps SAM inside Bitcoin's own container.
-    bitcoinArgs.push(`-i2psam=${i2pActive ? (i2pSam ?? i2PSamAddress) : ''}`)
+    // Core exits without a SAM address if any config source it reads selects i2p.
+    bitcoinArgs.push(`-i2psam=${i2pSam ?? i2PSamAddress}`)
+    if (!i2pActive) bitcoinArgs.push('-i2pacceptincoming=0')
   }
 
   if (enableIpc) {
@@ -284,6 +285,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const excludedByOnlynetResult = () => ({
     result: 'disabled' as const,
     message: i18n('Excluded by onlynet'),
+  })
+  const networkingDisabledResult = () => ({
+    result: 'disabled' as const,
+    message: i18n('Peer-to-peer networking is turned off'),
   })
 
   // ---- Build daemon chain step by step ----
@@ -604,11 +609,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
           const { networkactive, connections_in, connections_out } = res.value
 
-          if (!networkactive)
-            return {
-              result: 'disabled' as const,
-              message: i18n('Peer-to-peer networking is turned off'),
-            }
+          if (!networkactive) return networkingDisabledResult()
 
           if (!connections_out)
             return {
@@ -662,6 +663,9 @@ export const main = sdk.setupMain(async ({ effects }) => {
           message: i18n('Connecting to I2Pd'),
         }
         if (!i2pSam) return connecting
+        const network = await probe<GetNetworkInfo>(signal, 'getnetworkinfo')
+        if ('health' in network) return network.health
+        if (!network.value.networkactive) return networkingDisabledResult()
         if (bitcoinConf.raw.i2pacceptincoming === false) {
           const res = await probe<{ network: string; inbound: boolean }[]>(
             signal,
@@ -681,11 +685,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
             message: i18n('Outbound connections only'),
           }
         }
-        const res = await probe<GetNetworkInfo>(signal, 'getnetworkinfo')
-        if ('health' in res) return res.health
-
         // bitcoind lists its I2P address only while its session with I2Pd is up.
-        const address = res.value.localaddresses.find((a) =>
+        const address = network.value.localaddresses.find((a) =>
           a.address.endsWith('.b32.i2p'),
         )?.address
         if (!address) return connecting

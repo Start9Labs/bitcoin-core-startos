@@ -7,6 +7,7 @@ const { test } = require('node:test')
 const {
   bitcoinConfFile,
   fullConfigSpec,
+  reliesOnI2p,
   usesI2p,
 } = require('../startos/fileModels/bitcoin.conf.ts')
 
@@ -445,7 +446,7 @@ for (const suffix of ['', 'noconnect=0\n']) {
 test('writes the I2P setting that bundled-router releases can read', () => {
   const conf = bitcoinConfFile.validate(
     bitcoinConfFile.readData(
-      'i2psam=127.0.0.1:7656\nonlynet=onion\nonlynet=i2p\n',
+      'i2psam=127.0.0.1:7656\nonlynet=onion\nonlynet=I2P\n',
     ),
   )
   const text = bitcoinConfFile.writeData(conf)
@@ -473,3 +474,22 @@ test('Onlynet decides whether an enabled I2P is used', () => {
   assert.equal(uses(`${on}onlynet=cjdns\n`), false)
   assert.equal(uses(`${on}onlynet=onion\nonlynet=i2p\n`), true)
 })
+
+for (const [settings, relies] of [
+  ['', false],
+  ['onlynet=onion\n', false],
+  ['onlynet=I2P\n', true],
+  ['[main]\nonlynet=I2P\n', true],
+  ['main.onlynet=i2p\n', true],
+  ['includeconf=peers.conf\n', true],
+  ['privatebroadcast=0\n', false],
+  ['privatebroadcast=1\n', true],
+  ['addnode=1.2.3.4:8333\n', false],
+  ['addnode=1.2.3.4:8333\naddnode=abc.b32.i2p:0\n', true],
+  ['connect=abc.b32.i2p:0\n', true],
+]) {
+  test(`${JSON.stringify(settings)} ${relies ? 'relies' : 'does not rely'} on I2P`, () => {
+    const { raw } = bitcoinConfFile.validate(bitcoinConfFile.readData(settings))
+    assert.equal(reliesOnI2p(raw), relies)
+  })
+}

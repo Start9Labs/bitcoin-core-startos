@@ -156,7 +156,9 @@ export const shape = z.looseObject({
   // Deliberately not onlyNetOption: there is no safe default for this field,
   // so a value the enum does not know is kept rather than caught away. The
   // catch would delete the whole restriction and put the node on clearnet.
-  onlynet: iniStringArray,
+  onlynet: iniStringArray.transform((nets) =>
+    nets?.map((net) => onlyNetOption.safeParse(net.toLowerCase()).data ?? net),
+  ),
   externalip: iniStringArray,
   whitelist: iniStringArray,
   connect: iniStringArray,
@@ -1054,4 +1056,24 @@ export function usesI2p({
   raw?: { i2psam?: string; onlynet?: readonly (string | undefined)[] }
 }): boolean {
   return !!raw?.i2psam && (!raw.onlynet?.length || raw.onlynet.includes('i2p'))
+}
+
+const i2pReliant: Record<string, (value: string) => boolean> = {
+  includeconf: () => true,
+  onlynet: (net) => net.toLowerCase() === 'i2p',
+  privatebroadcast: (on) => !['0', 'false'].includes(on),
+  connect: (peer) => /\.i2p(:\d+)?$/i.test(peer),
+  addnode: (peer) => /\.i2p(:\d+)?$/i.test(peer),
+}
+
+/** Whether a setting in any section relies on I2P, or sits in a file this package does not read. */
+export function reliesOnI2p(settings: object): boolean {
+  return Object.entries(settings).some(([key, value]) => {
+    if (value === undefined || value === null) return false
+    const relies = i2pReliant[key.split('.').at(-1)!]
+    if (relies) return [value].flat().some((v) => relies(String(v)))
+    return (
+      typeof value === 'object' && !Array.isArray(value) && reliesOnI2p(value)
+    )
+  })
 }

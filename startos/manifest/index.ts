@@ -18,7 +18,8 @@ export const manifest = setupManifest({
         '<28.4:58 || (>=29.0:0 && <29.5:20) || (>=30.0:0 && <30.5:14) || (>=31.0:0 && <31.3:14) || (>=32.0:0 && <32.1:15)',
     },
   },
-  volumes: ['main', 'public'],
+  // No daemon mounts i2pd: rollbacks and older backups still need it.
+  volumes: ['main', 'i2pd', 'public'],
   images: {
     bitcoind: {
       source: {
