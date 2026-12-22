@@ -14,7 +14,11 @@ import {
   reindexChainstateTaskId,
 } from './actions/reindexChainstate'
 import { type FatalErrorKind, watchFatalErrors } from './fatalErrors'
-import { bitcoinConfFile, usesI2p } from './fileModels/bitcoin.conf'
+import {
+  bitcoinConfFile,
+  hasUnmanagedSettings,
+  usesI2p,
+} from './fileModels/bitcoin.conf'
 import { storeJson } from './fileModels/store.json'
 import { i18n } from './i18n'
 import { sdk } from './sdk'
@@ -37,11 +41,6 @@ import {
   rpcVolumeId,
 } from './utils'
 import { cleanOldChainstates } from './walletLayout'
-
-type I2pControlReply = {
-  result?: Record<string, unknown>
-  error?: { code: number }
-}
 
 /**
  * "Still starting", carrying bitcoind's own reason when it gave one.
@@ -161,9 +160,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
   // The StartOS Tor service owns the onion address and forwards inbound peers.
   const bitcoinArgs: string[] = [`-onion=${torSocks}`, '-listenonion=0']
 
-  if (bitcoinConf.raw?.i2psam) {
-    // A missing I2Pd binding keeps SAM inside Bitcoin's own container.
-    bitcoinArgs.push(`-i2psam=${i2pActive ? (i2pSam ?? i2PSamAddress) : ''}`)
+  if (
+    bitcoinConf.raw &&
+    (bitcoinConf.raw.i2psam || hasUnmanagedSettings(bitcoinConf.raw))
+  ) {
+    // Core exits without a SAM address if any config source it reads selects i2p.
+    bitcoinArgs.push(`-i2psam=${i2pSam ?? i2PSamAddress}`)
+    if (!i2pSam) bitcoinArgs.push('-i2pacceptincoming=0')
   }
 
   // A chainstate-only rebuild queued before pruning was enabled is dropped.
@@ -286,6 +289,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const excludedByOnlynetResult = () => ({
     result: 'disabled' as const,
     message: i18n('Excluded by onlynet'),
+  })
+  const networkingDisabledResult = () => ({
+    result: 'disabled' as const,
+    message: i18n('Peer-to-peer networking is turned off'),
   })
 
   // ---- Build daemon chain step by step ----
@@ -608,11 +615,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
           const { networkactive, connections_in, connections_out } = res.value
 
-          if (!networkactive)
-            return {
-              result: 'disabled' as const,
-              message: i18n('Peer-to-peer networking is turned off'),
-            }
+          if (!networkactive) return networkingDisabledResult()
 
           if (!connections_out)
             return {
@@ -666,37 +669,37 @@ export const main = sdk.setupMain(async ({ effects }) => {
           message: i18n('Connecting to I2Pd'),
         }
         if (!i2pSam) return connecting
-        if (bitcoinConf.raw.i2pacceptincoming === false) {
-          const res = await probe<{ network: string; inbound: boolean }[]>(
+        const network = await probe<GetNetworkInfo>(signal, 'getnetworkinfo')
+        if ('health' in network) return network.health
+        if (!network.value.networkactive) return networkingDisabledResult()
+        // bitcoind lists its I2P address only while it accepts peers through I2Pd.
+        const address =
+          network.value.localaddresses.find((a) =>
+            a.address.endsWith('.b32.i2p'),
+          )?.address ?? null
+        if (store.i2pAddress !== address) {
+          signal.throwIfAborted()
+          await storeJson.merge(effects, { i2pAddress: address })
+          store.i2pAddress = address
+        }
+        if (!address) {
+          const peers = await probe<{ network: string; inbound: boolean }[]>(
             signal,
             'getpeerinfo',
           )
-          if ('health' in res) return res.health
-          if (
-            !res.value.some((peer) => peer.network === 'i2p' && !peer.inbound)
-          ) {
-            return {
-              result: 'starting' as const,
-              message: i18n('Waiting for an I2P peer'),
-            }
+          if ('health' in peers) return peers.health
+          if (!peers.value.some((p) => p.network === 'i2p' && !p.inbound)) {
+            return bitcoinConf.raw.i2pacceptincoming === false
+              ? {
+                  result: 'starting' as const,
+                  message: i18n('Waiting for an I2P peer'),
+                }
+              : connecting
           }
           return {
             result: 'success' as const,
             message: i18n('Outbound connections only'),
           }
-        }
-        const res = await probe<GetNetworkInfo>(signal, 'getnetworkinfo')
-        if ('health' in res) return res.health
-
-        // bitcoind lists its I2P address only while its session with I2Pd is up.
-        const address = res.value.localaddresses.find((a) =>
-          a.address.endsWith('.b32.i2p'),
-        )?.address
-        if (!address) return connecting
-        if (store.i2pAddress !== address) {
-          signal.throwIfAborted()
-          await storeJson.merge(effects, { i2pAddress: address })
-          store.i2pAddress = address
         }
         return {
           result: 'success' as const,
