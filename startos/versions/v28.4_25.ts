@@ -1,5 +1,25 @@
-import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
-import { i2pdConfFile } from '../fileModels/i2pd.conf'
+import { FileHelper, IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
+import { sdk } from '../sdk'
+
+const bundledRouterConf = FileHelper.string({
+  base: sdk.volumes.i2pd,
+  subpath: '/data/i2pd.conf',
+})
+
+/** Moves the two old shipped defaults: the L bandwidth class, and relaying transit. */
+export const moveRouterDefaults = (text: string) => {
+  const sections = text.search(/^[ \t]*\[/m)
+  const end = sections < 0 ? text.length : sections
+  return (
+    text
+      .slice(0, end)
+      .replace(/^([ \t]*bandwidth[ \t]*=[ \t]*)L(?=[ \t]*(?:#|\r?$))/gm, '$1O')
+      .replace(
+        /^([ \t]*notransit[ \t]*=[ \t]*)(?:0|false|no|off)(?=[ \t]*(?:#|\r?$))/gim,
+        '$1true',
+      ) + text.slice(end)
+  )
+}
 
 export const v_28_4_25 = VersionInfo.of({
   version: '28.4:25',
@@ -46,25 +66,11 @@ export const v_28_4_25 = VersionInfo.of({
 - Autres correctifs et améliorations internes.`,
   },
   migrations: {
+    // A rollback mounts this file again without replaying this migration.
     up: async ({ effects }) => {
-      // Move the i2pd router off the two old shipped defaults, once: the
-      // 'L' bandwidth class, and relaying transit for other I2P users. A
-      // hand-set value is indistinguishable from the default it replaced,
-      // so both are moved and both are disclosed in the release notes.
-      // Rationale: fileModels/i2pd.conf.ts. Guarded twice: the read is
-      // null-safe for legacy paths where i2pd.conf does not exist yet, and
-      // the whole step is try/caught because neither move is worth
-      // aborting an update over — an unreadable or unwritable i2pd.conf
-      // just skips it.
-      try {
-        const conf = await i2pdConfFile.read().once()
-        await i2pdConfFile.merge(effects, {
-          ...(conf?.bandwidth === 'L' && { bandwidth: 'O' as const }),
-          ...(conf?.notransit === false && { notransit: true }),
-        })
-      } catch (e) {
-        console.error('i2pd router defaults not moved:', e)
-      }
+      await bundledRouterConf
+        .update(effects, (text) => text && moveRouterDefaults(text))
+        .catch((e) => console.error('i2pd router defaults not moved:', e))
     },
     down: IMPOSSIBLE,
   },
