@@ -14,7 +14,11 @@ import {
   reindexChainstateTaskId,
 } from './actions/reindexChainstate'
 import { type FatalErrorKind, watchFatalErrors } from './fatalErrors'
-import { bitcoinConfFile, usesI2p } from './fileModels/bitcoin.conf'
+import {
+  bitcoinConfFile,
+  hasUnmanagedSettings,
+  usesI2p,
+} from './fileModels/bitcoin.conf'
 import { storeJson } from './fileModels/store.json'
 import { i18n } from './i18n'
 import { sdk } from './sdk'
@@ -159,10 +163,15 @@ export const main = sdk.setupMain(async ({ effects }) => {
   // The StartOS Tor service owns the onion address and forwards inbound peers.
   const bitcoinArgs: string[] = [`-onion=${torSocks}`, '-listenonion=0']
 
-  if (bitcoinConf.raw?.i2psam) {
+  if (
+    bitcoinConf.raw &&
+    (bitcoinConf.raw.i2psam || hasUnmanagedSettings(bitcoinConf.raw))
+  ) {
     // Core exits without a SAM address if any config source it reads selects i2p.
-    bitcoinArgs.push(`-i2psam=${i2pSam ?? i2PSamAddress}`)
-    if (!i2pActive) bitcoinArgs.push('-i2pacceptincoming=0')
+    bitcoinArgs.push(
+      `-i2psam=${i2pSam ?? i2PSamAddress}`,
+      `-i2pacceptincoming=${i2pActive && bitcoinConf.raw.i2pacceptincoming !== false ? 1 : 0}`,
+    )
   }
 
   if (enableIpc) {

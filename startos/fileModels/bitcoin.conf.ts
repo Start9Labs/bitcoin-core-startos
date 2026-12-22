@@ -1058,22 +1058,25 @@ export function usesI2p({
   return !!raw?.i2psam && (!raw.onlynet?.length || raw.onlynet.includes('i2p'))
 }
 
-const i2pReliant: Record<string, (value: string) => boolean> = {
-  includeconf: () => true,
-  onlynet: (net) => net.toLowerCase() === 'i2p',
-  privatebroadcast: (on) => !['0', 'false'].includes(on),
-  connect: (peer) => /\.i2p(:\d+)?$/i.test(peer),
-  addnode: (peer) => /\.i2p(:\d+)?$/i.test(peer),
+/** Whether the file holds network sections or includes, which Core reads and this package does not. */
+export function hasUnmanagedSettings(raw: object): boolean {
+  return Object.entries(raw).some(
+    ([key, value]) =>
+      value != null &&
+      (key === 'includeconf' ||
+        key.includes('.') ||
+        (typeof value === 'object' && !Array.isArray(value))),
+  )
 }
 
-/** Whether a setting in any section relies on I2P, or sits in a file this package does not read. */
-export function reliesOnI2p(settings: object): boolean {
-  return Object.entries(settings).some(([key, value]) => {
-    if (value === undefined || value === null) return false
-    const relies = i2pReliant[key.split('.').at(-1)!]
-    if (relies) return [value].flat().some((v) => relies(String(v)))
-    return (
-      typeof value === 'object' && !Array.isArray(value) && reliesOnI2p(value)
-    )
-  })
+/** Whether turning I2P off could break what the owner set up. */
+export function reliesOnI2p(raw: Record<string, unknown>): boolean {
+  return (
+    [raw.onlynet].flat().includes('i2p') ||
+    !!raw.privatebroadcast ||
+    [raw.connect, raw.addnode, raw.seednode]
+      .flat()
+      .some((peer) => /\.i2p(:\d+)?$/i.test(String(peer))) ||
+    hasUnmanagedSettings(raw)
+  )
 }

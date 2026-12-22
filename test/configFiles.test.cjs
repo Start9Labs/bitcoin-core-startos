@@ -479,14 +479,16 @@ for (const [settings, relies] of [
   ['', false],
   ['onlynet=onion\n', false],
   ['onlynet=I2P\n', true],
-  ['[main]\nonlynet=I2P\n', true],
-  ['main.onlynet=i2p\n', true],
-  ['includeconf=peers.conf\n', true],
   ['privatebroadcast=0\n', false],
   ['privatebroadcast=1\n', true],
+  ['noprivatebroadcast=0\n', true],
   ['addnode=1.2.3.4:8333\n', false],
   ['addnode=1.2.3.4:8333\naddnode=abc.b32.i2p:0\n', true],
   ['connect=abc.b32.i2p:0\n', true],
+  ['seednode=abc.b32.i2p\n', true],
+  ['[main]\nonlynet=i2p\n', true],
+  ['main.noprivatebroadcast=0\n', true],
+  ['includeconf=peers.conf\n', true],
 ]) {
   test(`${JSON.stringify(settings)} ${relies ? 'relies' : 'does not rely'} on I2P`, () => {
     const { raw } = bitcoinConfFile.validate(bitcoinConfFile.readData(settings))
