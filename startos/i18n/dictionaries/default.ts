@@ -37,8 +37,6 @@ const dict = {
   'Listens for JSON-RPC commands': 101,
   Peer: 102,
   'Listens for incoming connections from peers on the bitcoin network': 103,
-  'I2P Daemon Console': 105,
-  'Interface to access the embedded I2P daemon console': 106,
 
   // actions/generateRpcUser.ts
   Username: 200,
@@ -170,14 +168,14 @@ const dict = {
   // actions/config/peers.ts
   Disabled: 1198,
   Enabled: 1199,
-  'I2P SAM Proxy': 1200,
-  '- Enabled: Bitcoin also reaches peers over I2P, through the I2P router this service runs.\n- Disabled: no I2P connections, and i2p is dropped from Onlynet.': 1201,
+  I2P: 1200,
+  '- Enabled: Bitcoin also reaches peers over I2P, through the I2Pd service.\n- Disabled: no I2P connections, and i2p is dropped from Onlynet.': 1201,
   'Accept Incoming I2P Connections': 1204,
   'Let other I2P nodes connect to yours, which helps the network. Off, your node only makes outbound I2P connections.': 1205,
   Onlynet: 1236,
-  'Make automatic outbound connections only to the selected networks; with none selected, Bitcoin uses them all. Inbound and manual connections are not affected.\n- ipv4, ipv6: clearnet peers\n- onion (Tor): needs the Tor service\n- i2p: needs the I2P SAM Proxy': 1237,
-  'i2p requires the I2P SAM Proxy: while the proxy is disabled it is dropped from your selection, and it cannot be your only selected network.': 1238,
-  'Onlynet is restricted to i2p, so disabling the I2P SAM Proxy would leave the node with no way to connect at all. Add another network to Onlynet first, or leave the proxy enabled.': 1240,
+  'Make automatic outbound connections only to the selected networks; with none selected, Bitcoin uses them all. Inbound and manual connections are not affected.\n- ipv4, ipv6: clearnet peers\n- onion (Tor): needs the Tor service\n- i2p: needs I2P enabled and the I2Pd service': 1237,
+  'i2p needs I2P enabled: while I2P is disabled it is dropped from your selection, and it cannot be your only selected network.': 1238,
+  'Onlynet is restricted to i2p, so disabling I2P would leave the node with no way to connect at all. Add another network to Onlynet first, or leave I2P enabled.': 1240,
   'Use V2 P2P Transport Protocol': 1243,
   'Encrypt connections with peers that support it (BIP324), so your traffic is harder to observe. Peers without it still connect unencrypted.': 1244,
   'Connect Peer': 1245,
@@ -197,7 +195,7 @@ const dict = {
   'Edit the Peer settings in bitcoin.conf': 1254,
   'Invalid Peer Settings': 1260,
   'Bitcoin refuses to start with both Private Broadcast and Connect Peer set to Connect. Private broadcast opens its own connections to randomly chosen Tor or I2P peers, which Connect forbids. Choose Add Node instead, or turn off Private Broadcast.': 1261,
-  'Bitcoin refuses to start with Private Broadcast enabled while Onlynet excludes both Tor and I2P. Add onion to Onlynet, add i2p with the I2P SAM Proxy enabled, or turn off Private Broadcast.': 1262,
+  'Bitcoin refuses to start with Private Broadcast enabled while Onlynet excludes both Tor and I2P. Add onion to Onlynet, add i2p with I2P enabled, or turn off Private Broadcast.': 1262,
 
   // actions/config/mempool.ts
   'Persist Mempool': 1500,
@@ -264,7 +262,7 @@ const dict = {
   '1024 MiB on systems with ≥ 4 GiB RAM; 450 MiB otherwise': 2001,
   'Private Broadcast': 2002,
   'Broadcast transactions submitted via the sendrawtransaction RPC over a separate short-lived Tor or I2P connection each, hiding the originator IP from peers and unlinking multiple transactions from the same sender. Such transactions bypass your own mempool, so they do not appear in getrawmempool. Only affects sendrawtransaction; wallet sends are unaffected.': 2003,
-  'Requires Tor or I2P to actually be reachable: I2P is enabled by default, while Tor requires the Tor service to be installed and running. While neither is reachable, transactions submitted this way are retried but never reach the network.': 2004,
+  'Requires Tor or I2P to actually be reachable: each needs its own service, Tor or I2Pd, installed and running. While neither is reachable, transactions submitted this way are retried but never reach the network.': 2004,
   'Database Batch': 1724,
   'Maximum database write batch size in bytes. Higher values will speed up the critical sections when the utxo set is written to disk from memory in big batches.': 1725,
   Bytes: 1726,
@@ -306,11 +304,11 @@ const dict = {
   'Excluded by onlynet': 1956,
   'Tor is not running': 1958,
   'Tor is not installed': 1959,
-  'Starting the I2P router': 1962,
-  'Building the network database': 1963,
-  'No peers found. The router could not reach a reseed server, which usually means this server cannot resolve DNS. Check System > DNS Servers.': 1964,
-  'The I2P router reported error ${code}': 1965,
-  'I2PControl is disabled': 1966,
+  'Connecting to I2Pd': 1962,
+  'I2Pd is not installed': 1963,
+  'I2Pd is not running': 1964,
+  'I2P now runs in the separate I2Pd service, so it is off until you turn it on again. Your node keeps its I2P address. Dismiss this if you do not need I2P.': 1965,
+  'Waiting for an I2P peer': 1966,
 
   // main.ts (reindex tasks)
   'Bitcoin found a corrupt block on disk. This may indicate failing hardware such as memory.': 2007,
