@@ -442,10 +442,16 @@ for (const suffix of ['', 'noconnect=0\n']) {
   })
 }
 
-test('reads the bundled router address so init can convert it', () => {
-  const read = (text) => bitcoinConfFile.validate(bitcoinConfFile.readData(text))
-  assert.equal(read('i2psam=127.0.0.1:7656\n').raw.i2psam, '127.0.0.1:7656')
-  assert.equal(read('i2psam=10.0.3.1:7656\n').raw.i2psam, undefined)
+test('writes the I2P setting that bundled-router releases can read', () => {
+  const conf = bitcoinConfFile.validate(
+    bitcoinConfFile.readData(
+      'i2psam=127.0.0.1:7656\nonlynet=onion\nonlynet=i2p\n',
+    ),
+  )
+  const text = bitcoinConfFile.writeData(conf)
+  assert.match(text, /^i2psam=127\.0\.0\.1:7656$/m)
+  assert.match(text, /^onlynet=onion$/m)
+  assert.match(text, /^onlynet=i2p$/m)
 })
 
 test('an I2P-only node gets I2P back rather than clearnet', () => {
@@ -454,15 +460,16 @@ test('an I2P-only node gets I2P back rather than clearnet', () => {
   )
   const text = bitcoinConfFile.writeData(conf)
   assert.match(text, /^onlynet=i2p$/m)
-  assert.match(text, /^i2psam=startos\.internal:7656$/m)
+  assert.match(text, /^i2psam=127\.0\.0\.1:7656$/m)
 })
 
 test('Onlynet decides whether an enabled I2P is used', () => {
   const uses = (text) =>
     usesI2p(bitcoinConfFile.validate(bitcoinConfFile.readData(text)))
-  const on = 'i2psam=startos.internal:7656\n'
+  const on = 'i2psam=127.0.0.1:7656\n'
   assert.equal(uses(''), false)
   assert.equal(uses(on), true)
   assert.equal(uses(`${on}onlynet=onion\n`), false)
+  assert.equal(uses(`${on}onlynet=cjdns\n`), false)
   assert.equal(uses(`${on}onlynet=onion\nonlynet=i2p\n`), true)
 })

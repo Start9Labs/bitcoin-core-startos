@@ -1,6 +1,7 @@
 import { bitcoinConfFile, fullConfigSpec } from '../../fileModels/bitcoin.conf'
+import { rememberStandaloneI2p } from '../../fileModels/store.json'
 import { sdk } from '../../sdk'
-import { i2pSam } from '../../utils'
+import { i2PSamAddress } from '../../utils'
 
 import { i18n } from '../../i18n'
 
@@ -134,9 +135,10 @@ export const peerConfig = sdk.Action.withInput(
       }
     }
 
+    if (i2psam.selection === 'enabled') await rememberStandaloneI2p(effects)
     await bitcoinConfFile.merge(effects, {
       raw: {
-        i2psam: i2psam.selection === 'enabled' ? i2pSam : undefined,
+        i2psam: i2psam.selection === 'enabled' ? i2PSamAddress : undefined,
         i2pacceptincoming:
           i2psam.selection === 'enabled' && i2psam.value.i2pacceptincoming,
       },

@@ -5,8 +5,7 @@ import { isDeepStrictEqual } from 'util'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
-  bundledI2pSam,
-  i2pSam,
+  i2PSamAddress,
   peerPortInternal,
   peerPortLocal,
   peerPortOnionLoopback,
@@ -163,7 +162,7 @@ export const shape = z.looseObject({
   connect: iniStringArray,
   noconnect: z.enum(['0', '1']).optional().catch(undefined),
   addnode: iniStringArray,
-  i2psam: z.enum([i2pSam, bundledI2pSam]).optional().catch(undefined),
+  i2psam: z.literal(i2PSamAddress).optional().catch(undefined),
 
   // ZMQ
   zmqpubrawblock: iniString,
@@ -937,7 +936,7 @@ function formToFile(
     v2transport: v2transport ?? undefined,
     privatebroadcast: privatebroadcast ?? undefined,
     onlynet: onlynetOut.length ? onlynetOut : undefined,
-    i2psam: keepsI2p && !dropI2p ? i2pSam : raw?.i2psam,
+    i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
     connect: connect?.length ? connect : undefined,
     // Older package revisions cannot read connect=0.
     noconnect: keepsDoubleNegative
@@ -1049,10 +1048,10 @@ export const bitcoinConfFile = FileHelper.string(
 )
 
 /** Whether bitcoind should reach I2P: switched on, and not excluded by Onlynet. */
-export function usesI2p(conf: {
-  raw?: { i2psam?: string }
-  onlynet?: readonly (string | undefined)[] | string
+export function usesI2p({
+  raw,
+}: {
+  raw?: { i2psam?: string; onlynet?: readonly (string | undefined)[] }
 }): boolean {
-  const onlynet = [conf.onlynet ?? []].flat()
-  return !!conf.raw?.i2psam && (!onlynet.length || onlynet.includes('i2p'))
+  return !!raw?.i2psam && (!raw.onlynet?.length || raw.onlynet.includes('i2p'))
 }

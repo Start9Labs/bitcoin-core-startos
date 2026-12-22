@@ -71,10 +71,8 @@ export const rpcCookieName = '.cookie'
 /** bitcoind's `prune` setting, `0` when unpruned. */
 export const rpcPruneName = 'prune'
 
-/** bitcoin.conf's record that I2P is on. Each start passes I2Pd's live address over it. */
-export const i2pSam = 'startos.internal:7656'
-/** The address of the I2P router this package bundled before I2Pd was its own service. */
-export const bundledI2pSam = '127.0.0.1:7656'
+/** The I2P setting older releases and flavors can read. Startup overrides it when I2Pd is bound. */
+export const i2PSamAddress = '127.0.0.1:7656'
 
 export const bitcoinMounts = sdk.Mounts.of().mountVolume({
   volume: sdk.volumes.main,

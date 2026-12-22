@@ -25,6 +25,7 @@ import {
   GetBlockchainInfo,
   GetChainstates,
   GetNetworkInfo,
+  i2PSamAddress,
   ipcSocketPath,
   peerPortOnion,
   peerPortOnionLoopback,
@@ -99,7 +100,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
   const { reindexBlockchain, reindexChainstate, enableIpc } = store
 
-  const torSocksPort = await utils.Watchable.combine(
+  // btc-rpc-proxy requires numeric proxy addresses.
+  const osIp = await sdk.getOsIp(effects)
+  const numericBridgeAddress = (address: string) =>
+    `${osIp}:${new URL(`tcp://${address}`).port}`
+  const torSocks = await utils.Watchable.combine(
     effects,
     [
       sdk.host.getBridgeAddress(effects, {
@@ -109,31 +114,29 @@ export const main = sdk.setupMain(async ({ effects }) => {
         fallbackPort: socksPort,
       }),
     ],
-    ([address]) => new URL(`socks5://${address}`).port,
+    ([address]) => numericBridgeAddress(address),
   ).const()
-  // btc-rpc-proxy rejects hostnames in tor_proxy and i2p_proxy.
-  const osIp = await sdk.getOsIp(effects)
-  const torSocks = `${osIp}:${torSocksPort}`
 
-  // The fallback ports keep an I2P-only node off clearnet while I2Pd is absent.
-  const [i2pSam, i2pSocks] = await utils.Watchable.combine(
-    effects,
-    [
-      sdk.host.getBridgeAddress(effects, {
-        packageId: 'i2pd',
-        hostId: samHostId,
-        internalPort: samPort,
-        fallbackPort: samPort,
-      }),
-      sdk.host.getBridgeAddress(effects, {
-        packageId: 'i2pd',
-        hostId: i2pSocksHostId,
-        internalPort: i2pSocksPort,
-        fallbackPort: i2pSocksPort,
-      }),
-    ],
-    (addresses) => addresses.map((a) => new URL(`socks5://${a}`).port),
-  ).const()
+  const i2pActive = usesI2p(bitcoinConf)
+  const [i2pSam, i2pSocks] = i2pActive
+    ? await utils.Watchable.combine(
+        effects,
+        [
+          sdk.host.getBridgeAddress(effects, {
+            packageId: 'i2pd',
+            hostId: samHostId,
+            internalPort: samPort,
+          }),
+          sdk.host.getBridgeAddress(effects, {
+            packageId: 'i2pd',
+            hostId: i2pSocksHostId,
+            internalPort: i2pSocksPort,
+          }),
+        ],
+        (addresses) =>
+          addresses.map((address) => address && numericBridgeAddress(address)),
+      ).const()
+    : [null, null]
 
   // track Tor install/run state dynamically for the health check (no restart)
   let torInstalled = false
@@ -156,10 +159,9 @@ export const main = sdk.setupMain(async ({ effects }) => {
   // The StartOS Tor service owns the onion address and forwards inbound peers.
   const bitcoinArgs: string[] = [`-onion=${torSocks}`, '-listenonion=0']
 
-  // Empty turns I2P off, overriding the address bitcoin.conf records.
-  const i2pActive = usesI2p(bitcoinConf)
   if (bitcoinConf.raw?.i2psam) {
-    bitcoinArgs.push(`-i2psam=${i2pActive ? `${osIp}:${i2pSam}` : ''}`)
+    // A missing I2Pd binding keeps SAM inside Bitcoin's own container.
+    bitcoinArgs.push(`-i2psam=${i2pActive ? (i2pSam ?? i2PSamAddress) : ''}`)
   }
 
   if (enableIpc) {
@@ -655,7 +657,25 @@ export const main = sdk.setupMain(async ({ effects }) => {
             message: i18n('I2Pd is not running'),
           }
         }
+        const connecting = {
+          result: 'starting' as const,
+          message: i18n('Connecting to I2Pd'),
+        }
+        if (!i2pSam) return connecting
         if (bitcoinConf.raw.i2pacceptincoming === false) {
+          const res = await probe<{ network: string; inbound: boolean }[]>(
+            signal,
+            'getpeerinfo',
+          )
+          if ('health' in res) return res.health
+          if (
+            !res.value.some((peer) => peer.network === 'i2p' && !peer.inbound)
+          ) {
+            return {
+              result: 'starting' as const,
+              message: i18n('Waiting for an I2P peer'),
+            }
+          }
           return {
             result: 'success' as const,
             message: i18n('Outbound connections only'),
@@ -668,13 +688,9 @@ export const main = sdk.setupMain(async ({ effects }) => {
         const address = res.value.localaddresses.find((a) =>
           a.address.endsWith('.b32.i2p'),
         )?.address
-        if (!address) {
-          return {
-            result: 'starting' as const,
-            message: i18n('Connecting to I2Pd'),
-          }
-        }
+        if (!address) return connecting
         if (store.i2pAddress !== address) {
+          signal.throwIfAborted()
           await storeJson.merge(effects, { i2pAddress: address })
           store.i2pAddress = address
         }
@@ -764,7 +780,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         block_cache_size_mib: 64,
         // Peers reachable only over I2P need i2pd's SOCKS proxy; the fetcher
         // reaches clearnet and .onion peers on its own.
-        ...(i2pActive ? { i2p_proxy: `${osIp}:${i2pSocks}` } : {}),
+        ...(i2pSocks ? { i2p_proxy: i2pSocks } : {}),
         passthrough_rpcauth: `${rootDir}/bitcoin.conf`,
         passthrough_rpccookie: rpcCookiePath,
       }),

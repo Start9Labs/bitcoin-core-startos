@@ -310,6 +310,7 @@ const dict = {
   'I2Pd is not installed': 1963,
   'I2Pd is not running': 1964,
   'I2P now runs in the separate I2Pd service, so it is off until you turn it on again. Your node keeps its I2P address. Dismiss this if you do not need I2P.': 1965,
+  'Waiting for an I2P peer': 1966,
 
   // main.ts (reindex tasks)
   'Bitcoin found a corrupt block on disk. This may indicate failing hardware such as memory.': 2007,
