@@ -4,15 +4,14 @@ const { tmpdir } = require('node:os')
 const { join } = require('node:path')
 const { test } = require('node:test')
 
+const { peerConfig } = require('../startos/actions/config/peers.ts')
 const {
   bitcoinConfFile,
   fullConfigSpec,
   reliesOnI2p,
   usesI2p,
 } = require('../startos/fileModels/bitcoin.conf.ts')
-const {
-  moveRouterDefaults,
-} = require('../startos/versions/v28.4_25.ts')
+const { moveRouterDefaults } = require('../startos/versions/v28.4_25.ts')
 
 const peerLines = (text) =>
   text.match(/^(?:connect|noconnect|addnode)=.*$/gm) ?? []
@@ -377,6 +376,40 @@ for (const [peers, expectedPeers] of [
   })
 }
 
+test('the I2P task can leave I2P off with Onlynet unset', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(path, 'maxconnections=80\n')
+  t.mock.method(bitcoinConfFile, 'read', conf.read.bind(conf))
+  t.mock.method(bitcoinConfFile, 'merge', conf.merge.bind(conf))
+
+  const effects = { eventId: 'i2p-task' }
+  const { spec } = await peerConfig.getInput({
+    effects,
+    prefill: {
+      i2psam: {
+        selection: 'enabled',
+        value: { i2pacceptincoming: true },
+      },
+    },
+  })
+  assert.deepEqual(Object.keys(spec), ['i2psam'])
+  assert.equal(
+    await peerConfig.run({
+      effects,
+      input: { i2psam: { selection: 'disabled', value: {} } },
+    }),
+    null,
+  )
+
+  const saved = await conf.read().once()
+  assert.equal(saved.onlynet, undefined)
+  assert.equal(saved.maxconnections, 80)
+  assert.equal(usesI2p(saved), false)
+})
+
 test('writes the I2P setting that bundled-router releases can read', () => {
   const conf = bitcoinConfFile.validate(
     bitcoinConfFile.readData(
@@ -387,6 +420,15 @@ test('writes the I2P setting that bundled-router releases can read', () => {
   assert.match(text, /^i2psam=127\.0\.0\.1:7656$/m)
   assert.match(text, /^onlynet=onion$/m)
   assert.match(text, /^onlynet=i2p$/m)
+})
+
+test('clearing Onlynet in the form keeps unlisted networks', () => {
+  const conf = bitcoinConfFile.validate(
+    bitcoinConfFile.readData('onlynet=onion\nonlynet=cjdns\n'),
+  )
+  assert.deepEqual(conf.onlynet, ['onion'])
+  const text = bitcoinConfFile.writeData({ ...conf, onlynet: [] })
+  assert.deepEqual(text.match(/^onlynet=.*$/gm), ['onlynet=cjdns'])
 })
 
 test('an I2P-only node gets I2P back rather than clearnet', () => {

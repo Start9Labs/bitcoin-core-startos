@@ -487,14 +487,14 @@ export const fullConfigSpec = sdk.InputSpec.of({
   onlynet: Value.multiselect({
     name: i18n('Onlynet'),
     description: i18n(
-      'Make automatic outbound connections only to the selected networks; with none selected, Bitcoin uses them all. Inbound and manual connections are not affected.\n- ipv4, ipv6: clearnet peers\n- onion (Tor): needs the Tor service\n- i2p: needs I2P enabled and the I2Pd service',
+      'Limit automatic outbound connections to the selected networks and any networks already set in bitcoin.conf that this form does not list. With no Onlynet restriction, Bitcoin can use every network it can reach. Selecting a network does not turn it on. Inbound and manual connections are not affected.',
     ),
     values: Object.fromEntries(
       validNets.map((n) => [n, n === 'onion' ? 'onion (Tor)' : n]),
     ) as Record<ValidNets, string>,
     default: [],
     footnote: i18n(
-      'i2p needs I2P enabled: while I2P is disabled it is dropped from your selection, and it cannot be your only selected network.',
+      'onion needs the Tor service. i2p needs the I2P setting enabled. Turning I2P off removes i2p from Onlynet unless it is the only configured network. In that case, change Onlynet first.',
     ),
   }),
   v2transport: Value.triState({
@@ -743,6 +743,37 @@ function fileToForm(
   }
 }
 
+/** Preserves unlisted networks and never widens an I2P-only restriction. */
+export function reconcileOnlynet(
+  {
+    raw,
+    onlynet,
+  }: Pick<T.DeepPartial<typeof fullConfigSpec._TYPE>, 'raw' | 'onlynet'>,
+  i2pEnabled: boolean,
+) {
+  // Networks the multiselect cannot represent — cjdns, or whatever bitcoind
+  // adds next — are carried straight through from the file, since the form
+  // cannot round-trip them and dropping them would shorten the restriction.
+  const selected = onlynet?.filter((n): n is ValidNets => !!n) ?? []
+  const unlisted = [raw?.onlynet ?? []]
+    .flat()
+    .filter(
+      (n): n is string => !!n && !(validNets as readonly string[]).includes(n),
+    )
+  const networks = [...selected, ...unlisted]
+  if (i2pEnabled || !selected.includes('i2p')) {
+    return { onlynet: networks, keepI2p: false }
+  }
+  // bitcoind exits at startup on `-onlynet=i2p` with no `-i2psam`. Dropping i2p
+  // settles that only while another network survives it: an empty onlynet is no
+  // restriction at all, so emptying the list would put a node its owner confined
+  // to I2P onto clearnet. There the SAM address is restored instead.
+  const remaining = networks.filter((n) => n !== 'i2p')
+  return remaining.length
+    ? { onlynet: remaining, keepI2p: false }
+    : { onlynet: networks, keepI2p: true }
+}
+
 // @TODO: formToFile and fileToForm have no exhaustiveness check — if a new field
 // is added to fullConfigSpec, TypeScript won't warn that it's missing here.
 function formToFile(
@@ -772,7 +803,6 @@ function formToFile(
     maxuploadtarget,
     zmqEnabled,
     v2transport,
-    onlynet,
     connectpeer,
     maxconnections,
     blocksonly,
@@ -781,24 +811,7 @@ function formToFile(
     rpcworkqueue,
   } = input
 
-  // Networks the multiselect cannot represent — cjdns, or whatever bitcoind
-  // adds next — are carried straight through from the file, since the form
-  // cannot round-trip them and dropping them would shorten the restriction.
-  const selected = onlynet?.filter((n): n is ValidNets => !!n) ?? []
-  const unlisted = [raw?.onlynet ?? []]
-    .flat()
-    .filter(
-      (n): n is string => !!n && !(validNets as readonly string[]).includes(n),
-    )
-
-  // bitcoind exits at startup on `-onlynet=i2p` with no `-i2psam`. Dropping i2p
-  // settles that only while another network survives it: an empty onlynet is no
-  // restriction at all, so emptying the list would put a node its owner confined
-  // to I2P onto clearnet. There the SAM address is restored instead.
-  const withoutI2p = [...selected.filter((n) => n !== 'i2p'), ...unlisted]
-  const keepsI2p = !raw?.i2psam && selected.includes('i2p')
-  const dropI2p = keepsI2p && withoutI2p.length > 0
-  const onlynetOut = dropI2p ? withoutI2p : [...selected, ...unlisted]
+  const { onlynet, keepI2p } = reconcileOnlynet(input, !!raw?.i2psam)
   const peers = nonEmptyPeers(connectpeer?.value?.peers)
   const connect = connectpeer?.selection === 'connect' ? peers : undefined
   // Hand-written addnode entries stay beside a Connect list the file already had.
@@ -886,8 +899,8 @@ function formToFile(
 
     // Peer
     v2transport: v2transport ?? undefined,
-    onlynet: onlynetOut.length ? onlynetOut : undefined,
-    i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
+    onlynet: onlynet.length ? onlynet : undefined,
+    i2psam: keepI2p ? i2PSamAddress : raw?.i2psam,
     connect: connect?.length ? connect : undefined,
     // Older package revisions reject `0` as a Connect peer address.
     noconnect: connect?.length === 0 ? true : undefined,

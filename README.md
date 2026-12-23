@@ -238,7 +238,7 @@ Tasks report failures the user has to act on, and one offers a choice.
 | Download UTXO Snapshot | `important` | A snapshot download or load fails; the error is the task's reason                                 | The action is run again                  |
 | Reindex Blockchain     | `critical`  | A corrupt or unreadable block, a corrupt block database, or a chainstate failure on a pruned node | The action is run                        |
 | Reindex Chainstate     | `critical`  | An unsupported chainstate format or failed replay on an unpruned node                             | The action is run, or pruning is enabled |
-| Peer Settings | `optional` | A node that used the bundled I2P router is converted with I2P off | The action is run, or the task is dismissed |
+| Peer Settings | `optional` | A node that used the bundled I2P router is converted with I2P off. The task opens only the I2P setting. | The action succeeds, or the task is dismissed |
 
 The snapshot task is `important`: a node without a snapshot syncs normally, so nothing should be blocked. It can return — a second failed attempt raises it again with the new error.
 

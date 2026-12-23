@@ -1,4 +1,8 @@
-import { bitcoinConfFile, fullConfigSpec } from '../../fileModels/bitcoin.conf'
+import {
+  bitcoinConfFile,
+  fullConfigSpec,
+  reconcileOnlynet,
+} from '../../fileModels/bitcoin.conf'
 import { rememberStandaloneI2p } from '../../fileModels/store.json'
 import { sdk } from '../../sdk'
 import { i2PSamAddress } from '../../utils'
@@ -6,6 +10,49 @@ import { i2PSamAddress } from '../../utils'
 import { i18n } from '../../i18n'
 
 const { Value, Variants, InputSpec } = sdk
+
+const peerSpec = fullConfigSpec
+  .filter({
+    onlynet: true,
+    v2transport: true,
+    connectpeer: true,
+    maxconnections: true,
+  })
+  .add({
+    i2psam: Value.union({
+      name: i18n('I2P'),
+      description: i18n(
+        '- Enabled: Bitcoin also reaches peers over I2P, through the I2Pd service.\n- Disabled: no I2P connections.',
+      ),
+      default: 'disabled',
+      variants: Variants.of({
+        disabled: {
+          name: i18n('Disabled'),
+          spec: InputSpec.of({}),
+        },
+        enabled: {
+          name: i18n('Enabled'),
+          spec: InputSpec.of({
+            i2pacceptincoming: Value.toggle({
+              name: i18n('Accept Incoming I2P Connections'),
+              description: i18n(
+                'Let other I2P nodes connect to yours, which helps the network. Off, your node only makes outbound I2P connections.',
+              ),
+              default: true,
+            }),
+          }),
+        },
+      }),
+    }),
+  })
+
+const i2pSpec = peerSpec.filter({ i2psam: true })
+
+const isI2pOnlyPrefill = (prefill: unknown) =>
+  typeof prefill === 'object' &&
+  prefill !== null &&
+  Object.hasOwn(prefill, 'i2psam') &&
+  Object.keys(prefill).length === 1
 
 export const peerConfig = sdk.Action.withInput(
   // id
@@ -22,44 +69,13 @@ export const peerConfig = sdk.Action.withInput(
   }),
 
   // form input specification
-  fullConfigSpec
-    .filter({
-      onlynet: true,
-      v2transport: true,
-      i2psam: true,
-      connectpeer: true,
-      maxconnections: true,
-    })
-    .add({
-      i2psam: Value.union({
-        name: i18n('I2P'),
-        description: i18n(
-          '- Enabled: Bitcoin also reaches peers over I2P, through the I2Pd service.\n- Disabled: no I2P connections, and i2p is dropped from Onlynet.',
-        ),
-        default: 'disabled',
-        variants: Variants.of({
-          disabled: {
-            name: i18n('Disabled'),
-            spec: InputSpec.of({}),
-          },
-          enabled: {
-            name: i18n('Enabled'),
-            spec: sdk.InputSpec.of({
-              i2pacceptincoming: Value.toggle({
-                name: i18n('Accept Incoming I2P Connections'),
-                description: i18n(
-                  'Let other I2P nodes connect to yours, which helps the network. Off, your node only makes outbound I2P connections.',
-                ),
-                default: true,
-              }),
-            }),
-          },
-        }),
-      }),
-    }),
+  async ({ prefill }) => (isI2pOnlyPrefill(prefill) ? i2pSpec : peerSpec),
 
   // optionally pre-fill the input form
-  async () => {
+  async ({ prefill }) => {
+    // StartOS applies prefill only to controls in the initial union variant.
+    if (isI2pOnlyPrefill(prefill)) return prefill
+
     const bitcoinConf = await bitcoinConfFile.read().once()
 
     if (!bitcoinConf?.raw) return {}
@@ -83,30 +99,25 @@ export const peerConfig = sdk.Action.withInput(
   // the execution function
   async ({ effects, input }) => {
     const { i2psam, ...confInput } = input
+    const enabled = i2psam.selection === 'enabled'
+    // Unsubmitted peer fields are validation context, not part of the patch.
+    const conf = { ...(await bitcoinConfFile.read().once()), ...confInput }
+    const { keepI2p } = reconcileOnlynet(conf, enabled)
 
-    // Dropping i2p is only safe while another network survives it, so the one
-    // combination the file model cannot reconcile is refused here instead.
-    if (
-      i2psam.selection === 'disabled' &&
-      confInput.onlynet.length > 0 &&
-      confInput.onlynet.every((n) => n === 'i2p')
-    ) {
-      return {
-        version: '1',
-        title: i18n('Invalid Peer Settings'),
-        message: i18n(
+    // Returning a result completes the task even without a write.
+    if (keepI2p) {
+      throw new Error(
+        i18n(
           'Onlynet is restricted to i2p, so disabling I2P would leave the node with no way to connect at all. Add another network to Onlynet first, or leave I2P enabled.',
         ),
-        result: null,
-      }
+      )
     }
 
-    if (i2psam.selection === 'enabled') await rememberStandaloneI2p(effects)
+    if (enabled) await rememberStandaloneI2p(effects)
     await bitcoinConfFile.merge(effects, {
       raw: {
-        i2psam: i2psam.selection === 'enabled' ? i2PSamAddress : undefined,
-        i2pacceptincoming:
-          i2psam.selection === 'enabled' && i2psam.value.i2pacceptincoming,
+        i2psam: enabled ? i2PSamAddress : undefined,
+        i2pacceptincoming: enabled && i2psam.value.i2pacceptincoming,
       },
       ...confInput,
     })
