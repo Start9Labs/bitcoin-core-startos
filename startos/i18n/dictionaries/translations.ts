@@ -168,15 +168,14 @@ export default {
     1198: 'Deshabilitado',
     1199: 'Habilitado',
     1200: 'I2P',
-    1201: '- Habilitado: Bitcoin también se conecta a pares a través de I2P, mediante el servicio I2Pd.\n- Deshabilitado: sin conexiones I2P, e i2p se quita de Onlynet.',
+    1201: '- Habilitado: Bitcoin también se conecta a pares a través de I2P, mediante el servicio I2Pd.\n- Deshabilitado: sin conexiones I2P.',
     1204: 'Aceptar conexiones I2P entrantes',
     1205: 'Permite que otros nodos I2P se conecten al suyo, lo que ayuda a la red. Desactivado, su nodo solo establece conexiones I2P salientes.',
 
     // actions/config/peers.ts - Peer settings
     1236: 'Onlynet',
-    1237: 'Establece conexiones salientes automáticas solo con las redes seleccionadas; si no se selecciona ninguna, Bitcoin las usa todas. Las conexiones entrantes y manuales no se ven afectadas.\n- ipv4, ipv6: pares de clearnet\n- onion (Tor): requiere el servicio Tor\n- i2p: requiere I2P activado y el servicio I2Pd',
-    1238: 'i2p requiere que I2P esté activado: mientras I2P esté desactivado se elimina de tu selección, y no puede ser la única red que selecciones.',
-    1239: 'Configuración de pares no válida',
+    1237: 'Limita las conexiones salientes automáticas a las redes seleccionadas y a las redes ya configuradas en bitcoin.conf que no figuran en este formulario. Sin restricciones de Onlynet, Bitcoin puede usar todas las redes a su alcance. Seleccionar una red no la activa. Las conexiones entrantes y manuales no se ven afectadas.',
+    1238: 'onion requiere el servicio Tor. i2p requiere activar I2P en el ajuste I2P. Al desactivar I2P se elimina i2p de Onlynet, salvo si es la única red configurada. En ese caso, cambia primero Onlynet.',
     1240: 'Onlynet está restringido a i2p, así que desactivar I2P dejaría al nodo sin ninguna forma de conectarse. Añade otra red a Onlynet primero, o deja I2P activado.',
 
     1243: 'Usar protocolo de transporte P2P V2',
@@ -482,15 +481,14 @@ export default {
     1198: 'Deaktiviert',
     1199: 'Aktiviert',
     1200: 'I2P',
-    1201: '- Aktiviert: Bitcoin erreicht Peers zusätzlich über I2P, über den Dienst I2Pd.\n- Deaktiviert: keine I2P-Verbindungen, und i2p wird aus Onlynet entfernt.',
+    1201: '- Aktiviert: Bitcoin erreicht Peers zusätzlich über I2P, über den Dienst I2Pd.\n- Deaktiviert: keine I2P-Verbindungen.',
     1204: 'Eingehende I2P-Verbindungen akzeptieren',
     1205: 'Erlaubt anderen I2P-Knoten, sich mit Ihrem zu verbinden, was dem Netzwerk hilft. Ausgeschaltet baut Ihr Knoten nur ausgehende I2P-Verbindungen auf.',
 
     // actions/config/peers.ts - Peer settings
     1236: 'Onlynet',
-    1237: 'Baut automatische ausgehende Verbindungen nur zu den ausgewählten Netzwerken auf; ist keines ausgewählt, nutzt Bitcoin alle. Eingehende und manuelle Verbindungen sind nicht betroffen.\n- ipv4, ipv6: Clearnet-Peers\n- onion (Tor): erfordert den Tor-Dienst\n- i2p: erfordert aktiviertes I2P und den Dienst I2Pd',
-    1238: 'i2p setzt voraus, dass I2P aktiviert ist: Solange I2P deaktiviert ist, wird es aus Ihrer Auswahl entfernt, und es kann nicht Ihr einziges ausgewähltes Netzwerk sein.',
-    1239: 'Ungültige Peer-Einstellungen',
+    1237: 'Beschränkt automatische ausgehende Verbindungen auf die ausgewählten Netzwerke und auf alle bereits in bitcoin.conf eingetragenen Netzwerke, die dieses Formular nicht aufführt. Ohne Onlynet-Beschränkung kann Bitcoin alle erreichbaren Netzwerke nutzen. Die Auswahl eines Netzwerks schaltet es nicht ein. Eingehende und manuelle Verbindungen sind nicht betroffen.',
+    1238: 'onion erfordert den Tor-Dienst. i2p erfordert, dass I2P in der Einstellung I2P eingeschaltet ist. Beim Ausschalten von I2P wird i2p aus Onlynet entfernt, es sei denn, i2p ist das einzige konfigurierte Netzwerk. Ändern Sie in diesem Fall zuerst Onlynet.',
     1240: 'Onlynet ist auf i2p beschränkt, sodass das Abschalten von I2P dem Knoten keinerlei Verbindungsweg ließe. Fügen Sie zuerst ein weiteres Netzwerk zu Onlynet hinzu oder lassen Sie I2P aktiviert.',
 
     1243: 'V2 P2P-Transportprotokoll verwenden',
@@ -796,15 +794,14 @@ export default {
     1198: 'Wyłączony',
     1199: 'Włączony',
     1200: 'I2P',
-    1201: '- Włączony: Bitcoin łączy się też z peerami przez I2P, za pomocą usługi I2Pd.\n- Wyłączony: brak połączeń I2P, a i2p zostaje usunięte z Onlynet.',
+    1201: '- Włączony: Bitcoin łączy się też z peerami przez I2P, za pomocą usługi I2Pd.\n- Wyłączony: brak połączeń I2P.',
     1204: 'Akceptuj przychodzące połączenia I2P',
     1205: 'Pozwala innym węzłom I2P łączyć się z Twoim, co pomaga sieci. Po wyłączeniu Twój węzeł nawiązuje tylko wychodzące połączenia I2P.',
 
     // actions/config/peers.ts - Peer settings
     1236: 'Onlynet',
-    1237: 'Nawiązuje automatyczne połączenia wychodzące tylko z wybranymi sieciami; gdy żadna nie jest wybrana, Bitcoin używa wszystkich. Nie dotyczy to połączeń przychodzących ani ręcznych.\n- ipv4, ipv6: peery w clearnecie\n- onion (Tor): wymaga usługi Tor\n- i2p: wymaga włączonego I2P i usługi I2Pd',
-    1238: 'i2p wymaga włączonego I2P: dopóki I2P jest wyłączone, jest usuwane z Twojego wyboru i nie może być jedyną wybraną przez Ciebie siecią.',
-    1239: 'Nieprawidłowe ustawienia peerów',
+    1237: 'Ogranicza automatyczne połączenia wychodzące do wybranych sieci oraz sieci już ustawionych w bitcoin.conf, których nie ma na liście w tym formularzu. Bez ograniczenia Onlynet Bitcoin może korzystać ze wszystkich dostępnych sieci. Wybranie sieci jej nie włącza. Nie dotyczy to połączeń przychodzących ani ręcznych.',
+    1238: 'onion wymaga usługi Tor. i2p wymaga włączenia I2P w ustawieniu I2P. Wyłączenie I2P usuwa i2p z Onlynet, chyba że jest to jedyna skonfigurowana sieć. W takim przypadku najpierw zmień Onlynet.',
     1240: 'Onlynet jest ograniczony do i2p, więc wyłączenie I2P pozbawiłoby węzeł jakiejkolwiek możliwości połączenia. Najpierw dodaj do Onlynet inną sieć albo pozostaw I2P włączone.',
 
     1243: 'Użyj protokołu transportowego P2P V2',
@@ -1110,15 +1107,14 @@ export default {
     1198: 'Désactivé',
     1199: 'Activé',
     1200: 'I2P',
-    1201: '- Activé : Bitcoin joint aussi des pairs via I2P, grâce au service I2Pd.\n- Désactivé : aucune connexion I2P, et i2p est retiré d’Onlynet.',
+    1201: '- Activé : Bitcoin joint aussi des pairs via I2P, grâce au service I2Pd.\n- Désactivé : aucune connexion I2P.',
     1204: 'Accepter les connexions I2P entrantes',
     1205: "Permet à d'autres nœuds I2P de se connecter au vôtre, ce qui aide le réseau. Désactivé, votre nœud n'établit que des connexions I2P sortantes.",
 
     // actions/config/peers.ts - Peer settings
     1236: 'Onlynet',
-    1237: "N'établit de connexions sortantes automatiques qu'avec les réseaux sélectionnés ; si aucun n'est sélectionné, Bitcoin les utilise tous. Les connexions entrantes et manuelles ne sont pas concernées.\n- ipv4, ipv6 : pairs du clearnet\n- onion (Tor) : nécessite le service Tor\n- i2p : nécessite I2P activé et le service I2Pd",
-    1238: 'i2p nécessite que I2P soit activé : tant que I2P est désactivé, il est retiré de votre sélection, et il ne peut pas être votre seul réseau sélectionné.',
-    1239: 'Paramètres des pairs invalides',
+    1237: "Limite les connexions sortantes automatiques aux réseaux sélectionnés et aux réseaux déjà configurés dans bitcoin.conf qui ne figurent pas dans ce formulaire. Sans restriction Onlynet, Bitcoin peut utiliser tous les réseaux accessibles. Sélectionner un réseau ne l'active pas. Les connexions entrantes et manuelles ne sont pas concernées.",
+    1238: "onion nécessite le service Tor. i2p nécessite d'activer I2P dans le réglage I2P. Désactiver I2P retire i2p d’Onlynet, sauf si c’est le seul réseau configuré. Dans ce cas, modifiez d’abord Onlynet.",
     1240: 'Onlynet est restreint à i2p ; désactiver I2P priverait le nœud de tout moyen de se connecter. Ajoutez d’abord un autre réseau à Onlynet, ou laissez I2P activé.',
 
     1243: 'Utiliser le protocole de transport P2P V2',

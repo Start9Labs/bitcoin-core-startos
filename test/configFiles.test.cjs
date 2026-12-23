@@ -4,15 +4,15 @@ const { tmpdir } = require('node:os')
 const { join } = require('node:path')
 const { test } = require('node:test')
 
+const { peerConfig } = require('../startos/actions/config/peers.ts')
 const {
   bitcoinConfFile,
   fullConfigSpec,
   reliesOnI2p,
   usesI2p,
 } = require('../startos/fileModels/bitcoin.conf.ts')
-const {
-  moveRouterDefaults,
-} = require('../startos/versions/v29.4_12.ts')
+const { storeJson } = require('../startos/fileModels/store.json.ts')
+const { moveRouterDefaults } = require('../startos/versions/v29.4_12.ts')
 
 const peerDirectives = (text) =>
   text.match(/^(?:noconnect|connect|addnode)=.*$/gm) ?? []
@@ -399,6 +399,54 @@ test('an I2P-only node gets I2P back rather than clearnet', () => {
   assert.match(text, /^i2psam=127\.0\.0\.1:7656$/m)
 })
 
+for (const selection of ['enabled', 'disabled']) {
+  test(`the I2P task saves ${selection} without submitting other peer settings`, async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    const path = join(dir, 'bitcoin.conf')
+    const conf = bitcoinConfFile.withPath(path)
+    const store = storeJson.withPath(join(dir, 'store.json'))
+    await writeFile(path, 'maxconnections=80\nnoconnect=1\n')
+    t.mock.method(bitcoinConfFile, 'read', conf.read.bind(conf))
+    t.mock.method(bitcoinConfFile, 'merge', conf.merge.bind(conf))
+    t.mock.method(storeJson, 'merge', store.merge.bind(store))
+
+    const fullForm = await peerConfig.getInput({
+      effects: { eventId: 'peer-settings' },
+      prefill: null,
+    })
+    assert.ok(fullForm.spec.onlynet)
+
+    const effects = { eventId: 'i2p-task' }
+    const prefill = {
+      i2psam: { selection: 'enabled', value: { i2pacceptincoming: false } },
+    }
+    const form = await peerConfig.getInput({ effects, prefill })
+    assert.deepEqual(Object.keys(form.spec), ['i2psam'])
+    assert.deepEqual(form.value, prefill)
+    assert.equal(
+      await peerConfig.run({
+        effects,
+        input:
+          selection === 'enabled'
+            ? form.value
+            : { i2psam: { selection, value: {} } },
+      }),
+      null,
+    )
+
+    const { connectpeer, raw } = await conf.read().once()
+    assert.equal(raw.maxconnections, 80)
+    assert.deepEqual(connectpeer, {
+      selection: 'connect',
+      value: { peers: [] },
+    })
+    assert.equal(raw.onlynet, undefined)
+    assert.equal(Boolean(raw.i2psam), selection === 'enabled')
+    assert.equal(raw.i2pacceptincoming, false)
+  })
+}
+
 test('Onlynet decides whether an enabled I2P is used', () => {
   const uses = (text) =>
     usesI2p(bitcoinConfFile.validate(bitcoinConfFile.readData(text)))
@@ -440,4 +488,13 @@ test('moves only the old bundled-router defaults', () => {
   )
   const custom = 'bandwidth=P\nnotransit=true\n'
   assert.equal(moveRouterDefaults(custom), custom)
+})
+
+test('clearing Onlynet in the form keeps unlisted networks', () => {
+  const conf = bitcoinConfFile.validate(
+    bitcoinConfFile.readData('onlynet=onion\nonlynet=cjdns\n'),
+  )
+  assert.deepEqual(conf.onlynet, ['onion'])
+  const text = bitcoinConfFile.writeData({ ...conf, onlynet: [] })
+  assert.deepEqual(text.match(/^onlynet=.*$/gm), ['onlynet=cjdns'])
 })
