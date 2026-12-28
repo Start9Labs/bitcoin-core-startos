@@ -36,7 +36,7 @@ Bitcoin Core surfaces its interfaces — RPC and peer — on the **Dashboard** t
 
 ### A live view of your node
 
-Install **Bitcoin Observatory** to watch this node at work: a dashboard of its sync, peers, traffic and mempool, and a 3D scene of the network it knows and the chain it holds. It connects to this node by itself, and only reads it.
+Install **Start9 Bitcoin UI** to watch this node at work: a dashboard of its sync, peers, traffic and mempool, and a 3D scene of the network it knows and the chain it holds. It connects to this node by itself, and only reads it.
 
 ### RPC access
 
