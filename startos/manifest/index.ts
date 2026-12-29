@@ -25,7 +25,7 @@ export const manifest = setupManifest({
       source: {
         dockerBuild: {
           buildArgs: {
-            VERSION: '32.1',
+            VERSION: '32.2',
           },
         },
       },
@@ -39,7 +39,7 @@ export const manifest = setupManifest({
     },
     python: {
       source: {
-        dockerTag: 'python:3.15.2-alpine',
+        dockerTag: 'python:3.15.3-alpine',
       },
       arch: ['x86_64', 'aarch64', 'riscv64'],
     },
