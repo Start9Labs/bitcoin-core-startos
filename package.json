@@ -12,6 +12,6 @@
     "@start9labs/start-sdk": "$@start9labs/start-sdk"
   },
   "devDependencies": {
-    "tsx": "4.23.15"
+    "tsx": "4.23.18"
   }
 }
